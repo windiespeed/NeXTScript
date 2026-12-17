@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Lesson, LessonInput } from "@/types/lesson";
 import { DEFAULT_SECTIONS, type SectionDef } from "@/types/section";
 import { resolveSections, getSectionContent } from "@/lib/sections";
+import { derivedSectionText, DERIVED_FROM } from "@/lib/curriculum/derive";
+import type { BuiltinSectionId } from "@/types/section";
 
 const cardClass = "rounded-3xl p-5 space-y-4";
 const cardStyle = { background: "var(--bg-card)", border: "1px solid var(--border)" };
@@ -44,6 +46,18 @@ const EMPTY: LessonInput = {
   studentLevel: "beginner",
   sections: {},
 };
+
+/** A section whose text is generated from the lesson's structured content: shown, not edited. */
+function DerivedSection({ id, text, rows }: { id: string; text: string; rows?: number }) {
+  const source = DERIVED_FROM[id as BuiltinSectionId] ?? "the lesson's structured content";
+  return (
+    <>
+      <p className="text-xs mb-1" style={{ color: "var(--text-secondary)" }}>Generated from {source}. Edit it there; this box updates on its own.</p>
+      <textarea id={`lessonform-section-${id}`} value={text} readOnly rows={rows ?? 4}
+        className={`${inputClass} font-mono opacity-80 cursor-default`} style={inputStyle} />
+    </>
+  );
+}
 
 /** Defined outside LessonForm so React doesn't remount it on every keystroke. */
 function SectionClearBtn({ onClick }: { onClick: () => void }) {
@@ -120,7 +134,8 @@ export default function LessonForm({ initial = {}, onSubmit, autoSave, onCancel,
         setForm(f => {
           const seeded: Record<string, string> = { ...f.sections };
           for (const s of resolved) {
-            if (!seeded[s.id]) {
+            // A section generated from structured content is never stored as prose.
+            if (!seeded[s.id] && derivedSectionText(initial.structured, s.id) === null) {
               const legacyContent = getSectionContent(initial as Lesson, s.id);
               if (legacyContent) seeded[s.id] = legacyContent;
             }
@@ -176,7 +191,7 @@ export default function LessonForm({ initial = {}, onSubmit, autoSave, onCancel,
       setForm((f) => {
         const nextSections = { ...f.sections };
         for (const [id, value] of Object.entries(aiSections ?? {})) {
-          if (!nextSections[id]) {
+          if (!nextSections[id] && derivedSectionText(f.structured, id) === null) {
             nextSections[id] = value;
             filled.add(id);
           }
@@ -356,6 +371,9 @@ export default function LessonForm({ initial = {}, onSubmit, autoSave, onCancel,
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#0cc0df] px-2 py-0.5 text-[10px] font-bold text-[#0a0b13] shadow-sm">✦ AI</span>
               )}
             </label>
+            {derivedSectionText(form.structured, id) !== null ? (
+              <DerivedSection id={id} text={derivedSectionText(form.structured, id) ?? ""} rows={rows} />
+            ) : (<>
             {hint && <p className="text-xs mb-1" style={{ color: "var(--text-secondary)" }}>{hint}</p>}
             <textarea id={`lessonform-section-${id}`}
               value={form.sections?.[id] ?? ""}
@@ -364,6 +382,7 @@ export default function LessonForm({ initial = {}, onSubmit, autoSave, onCancel,
               className={`${inputClass} font-mono ${aiFilledFields.has(id) ? "ring-1 ring-[var(--focus-ring)]/50" : ""}`}
               style={{ ...inputStyle, borderColor: aiFilledFields.has(id) ? "rgba(12,192,223,0.4)" : "var(--border)" }}
             />
+            </>)}
           </div>
         ))}
       </div>
@@ -382,6 +401,9 @@ export default function LessonForm({ initial = {}, onSubmit, autoSave, onCancel,
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#0cc0df] px-2 py-0.5 text-[10px] font-bold text-[#0a0b13] shadow-sm">✦ AI</span>
               )}
             </label>
+            {derivedSectionText(form.structured, id) !== null ? (
+              <DerivedSection id={id} text={derivedSectionText(form.structured, id) ?? ""} rows={rows} />
+            ) : (<>
             {hint && <p className="text-xs mb-1" style={{ color: "var(--text-secondary)" }}>{hint}</p>}
             <textarea id={`lessonform-section-${id}`}
               value={form.sections?.[id] ?? ""}
@@ -390,6 +412,7 @@ export default function LessonForm({ initial = {}, onSubmit, autoSave, onCancel,
               className={`${inputClass} font-mono ${aiFilledFields.has(id) ? "ring-1 ring-[var(--focus-ring)]/50" : ""}`}
               style={{ ...inputStyle, borderColor: aiFilledFields.has(id) ? "rgba(12,192,223,0.4)" : "var(--border)" }}
             />
+            </>)}
           </div>
         ))}
       </div>

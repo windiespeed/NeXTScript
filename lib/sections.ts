@@ -1,3 +1,5 @@
+import { derivedSectionText } from "@/lib/curriculum/derive";
+import type { StructuredLesson } from "@/lib/curriculum/schema";
 import { DEFAULT_SECTION_LABELS, type SectionLabels } from "@/lib/sectionLabels";
 import {
   DEFAULT_SECTIONS,
@@ -10,7 +12,7 @@ import {
  * and the `Partial<LessonInput>` shapes AI-generation code works with. Legacy field lookup
  * inside getSectionContent() casts to a plain record rather than requiring an index
  * signature here, since named interfaces like `Lesson` don't carry one. */
-type LessonContentSource = { sections?: Record<string, string> };
+type LessonContentSource = { sections?: Record<string, string>; structured?: StructuredLesson };
 
 interface ResolveSectionsOpts {
   course?: { settings?: { sectionLabels?: Partial<SectionLabels>; sections?: SectionDef[] } } | null;
@@ -36,12 +38,15 @@ export function resolveSections(opts: ResolveSectionsOpts = {}): SectionDef[] {
 }
 
 /**
- * Reads one section's content off a lesson. If the lesson has ever been saved through the
+ * Reads one section's content off a lesson. When the lesson's structured content is the source for
+ * this section (lib/curriculum/derive.ts), the text is generated from it and nothing stored is read. If the lesson has ever been saved through the
  * new dynamic-sections form, `lesson.sections` is authoritative (even for a key that's
  * missing/blank there — that means genuinely empty, not "go look at the old field"). Only a
  * lesson that has never touched `sections` at all falls back to its legacy fixed field(s).
  */
 export function getSectionContent(lesson: LessonContentSource, sectionId: string): string {
+  const derived = derivedSectionText(lesson.structured, sectionId);
+  if (derived !== null) return derived;
   if (lesson.sections) return lesson.sections[sectionId] ?? "";
   if (isBuiltinId(sectionId)) {
     const legacy = lesson as Record<string, unknown>;

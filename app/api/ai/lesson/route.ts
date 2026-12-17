@@ -8,6 +8,7 @@ import { courseStore } from "@/lib/courseStore";
 import { canAccessCourse } from "@/lib/access";
 import { fillLesson } from "@/lib/ai";
 import { resolveSections } from "@/lib/sections";
+import { derivedSectionText } from "@/lib/curriculum/derive";
 import { courseAiInputs } from "@/lib/courseAiInputs";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +35,8 @@ export async function POST(req: Request) {
 
     // Industry, Subject Area and sections come from the course only
     const { industry, subject } = resolveProgramContext(course);
-    const sections = resolveSections({ course });
+    // Sections generated from the lesson's structured content aren't written by AI Fill.
+    const sections = resolveSections({ course }).filter(s => derivedSectionText(lesson.structured, s.id) === null);
 
     // Student Level and Sources come from Course Settings only, never from the lesson.
     const { studentLevel, sources } = courseAiInputs(course);

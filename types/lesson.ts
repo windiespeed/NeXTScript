@@ -1,6 +1,7 @@
 import type { FormQuestion } from "./form";
 import type { PresentationAST } from "./slideAst";
 import type { DeckContent } from "@/lib/deck/schema";
+import type { StructuredLesson } from "@/lib/curriculum/schema";
 
 export interface LessonResource {
   id: string;
@@ -96,6 +97,11 @@ export interface Lesson {
   // saved through the new LessonForm — see lib/sections.ts's getSectionContent() for how old
   // lessons (no `sections` map yet) fall back to those fixed fields with zero migration.
   sections?: Record<string, string>;
+
+  /** Structured content (lib/curriculum/schema.ts). Where a part is present it is the source for that
+   * content, and the matching prose section is derived from it at read time, never stored — see
+   * getSectionContent() in lib/sections.ts. Absent on lessons written only as prose. */
+  structured?: StructuredLesson;
 }
 
 export type LessonInput = Omit<
