@@ -78,10 +78,10 @@ const COURSE = {
   title: "HTML & CSS",
   description: "Build and publish accessible websites.",
   lessonIds: ["l1", "l2", "l3", "loose"],
-  settings: { scaffoldBands: [{ fromWeek: 1, level: "high" }, { fromWeek: 2, level: "medium" }], fadeDefault: { full: 1, brief: 1 }, learnerTerm: "Technologist", instructorTerm: "NeXTPert" },
+  settings: { fadeDefault: { full: 1, brief: 1 }, learnerTerm: "Technologist", instructorTerm: "NeXTPert" },
   modules: [
-    { id: "m1", title: "Your first page", code: "M01", outcome: "By the end of this week, you can publish a page.", requiredEvidence: "A live page", threshold: "Every checklist item met", lessonIds: ["l1"] },
-    { id: "m2", title: "Forms", code: "M02", outcome: "By the end of this week, you can build an accessible form.", requiredEvidence: "A contact form", threshold: "Every checklist item met", lessonIds: ["l2", "l3"] },
+    { id: "m1", title: "Your first page", code: "M01", outcome: "By the end of this module, you can publish a page.", requiredEvidence: "A live page", threshold: "Every checklist item met", lessonIds: ["l1"] },
+    { id: "m2", title: "Forms", code: "M02", scaffold: "medium", outcome: "By the end of this module, you can build an accessible form.", requiredEvidence: "A contact form", threshold: "Every checklist item met", lessonIds: ["l2", "l3"] },
   ],
 } as unknown as Course;
 
@@ -123,7 +123,7 @@ describe("context", () => {
     expect(courseLessonOrder(COURSE)).toEqual(["l1", "l2", "l3", "loose"]);
   });
 
-  it("collects module, week, scaffold, neighbours and skill fade for a lesson", () => {
+  it("collects module, support level, neighbours and skill fade for a lesson", () => {
     const ctx = lessonDraftContext(COURSE, LESSONS, "l2");
     expect(ctx.module?.code).toBe("M02");
     expect(ctx.module?.lessonTitles).toEqual(["Labels", "Input types"]);
@@ -147,7 +147,7 @@ describe("context", () => {
     const ctx = lessonDraftContext(COURSE, [L1, withObjectives, L3], "l2");
     const msg = buildLessonDraftMessage(ctx, "Use a pizza order form.");
     expect(msg).toContain('Module M02 "Forms".');
-    expect(msg).not.toMatch(/\bWeeks? \d/);
+    expect(msg).not.toMatch(/week/i);
     expect(msg).toContain("Pass rule: Every checklist item met");
     expect(msg).toContain("2. Input types");
     expect(msg).toContain("Support level in this module: medium.");

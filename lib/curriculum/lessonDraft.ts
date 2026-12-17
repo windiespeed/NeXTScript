@@ -18,7 +18,7 @@ import { lessonPatchSchema } from "@/lib/validation";
 import { LabSchema, LessonQuizSchema, StructuredLessonSchema, type StructuredLesson } from "./schema";
 import { lessonIssues, type LessonIssue } from "./issues";
 import { droppedKeys } from "./lessonFile";
-import { moduleWeekRanges, scaffoldLevelForWeek } from "./courseMap";
+import { scaffoldLevelForModule } from "./courseMap";
 
 // ── The draft's shape ────────────────────────────────────────────────────────
 
@@ -248,10 +248,8 @@ export function lessonDraftContext(
 }
 
 /** The support (scaffold) level for the module at `index` in course order. "high" for a lesson in no module. */
-export function moduleScaffold(course: Pick<Course, "modules" | "settings">, index: number): ScaffoldLevel {
-  const modules = course.modules ?? [];
-  if (index < 0 || index >= modules.length) return "high";
-  return scaffoldLevelForWeek(course.settings?.scaffoldBands, moduleWeekRanges(modules)[index].start);
+export function moduleScaffold(course: Pick<Course, "modules">, index: number): ScaffoldLevel {
+  return index < 0 ? "high" : scaffoldLevelForModule(course.modules ?? [], index);
 }
 
 /** What a draft of this lesson sends ahead to later lessons in the same run. */
