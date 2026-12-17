@@ -54,6 +54,10 @@ export type CourseMap = z.infer<typeof CourseMapSchema>;
 
 export interface CourseMapInput {
   courseTitle: string;
+  /** The course's own description. */
+  description?: string;
+  /** Course Settings' Default Sources: reference URLs, one per line. */
+  sources?: string;
   program?: Partial<ProgramContext>;
   studentLevel?: StudentLevel;
   /** The course's Grade Level, e.g. "Adult learners". */
@@ -87,11 +91,13 @@ Stay accurate and current for the subject. Match depth to the student level. If 
 export function buildCourseMapMessage(input: CourseMapInput): string {
   const parts = [
     `Course: ${input.courseTitle}`,
+    input.description?.trim() ? `Course description:\n${input.description.trim()}` : null,
     describeProgram(input.program) ? `Program: ${describeProgram(input.program)}` : null,
     input.audience ? `Audience: ${input.audience}` : null,
     input.studentLevel ? `Student level: ${input.studentLevel}. ${STUDENT_LEVEL_GUIDANCE[input.studentLevel]}` : null,
     `Length: ${input.weeks} instructional weeks, ${input.lessonsPerWeek} lessons per week${input.hoursPerWeek ? `, about ${input.hoursPerWeek} student hours per week` : ""}.`,
     input.learnerTerm ? `Students are called "${input.learnerTerm}".` : null,
+    input.sources?.trim() ? `Reference sources to base the course on (one per line):\n${input.sources.trim()}` : null,
     input.notes?.trim() ? `Instructor notes:\n<notes>\n${input.notes.trim()}\n</notes>` : null,
     "Draft the course map.",
   ];

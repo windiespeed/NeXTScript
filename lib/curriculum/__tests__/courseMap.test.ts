@@ -67,7 +67,9 @@ describe("course map rules", () => {
   });
 
   it("puts the course details and length in the request", () => {
-    const msg = buildCourseMapMessage({ ...input, hoursPerWeek: 15, learnerTerm: "Technologist", notes: "Cover forms." });
+    const msg = buildCourseMapMessage({ ...input, hoursPerWeek: 15, learnerTerm: "Technologist", notes: "Cover forms.", description: "Intro to the web.", sources: "https://developer.mozilla.org" });
+    expect(msg).toContain("Course description:\nIntro to the web.");
+    expect(msg).toContain("https://developer.mozilla.org");
     expect(msg).toContain("2 instructional weeks, 2 lessons per week, about 15 student hours per week");
     expect(msg).toContain('"Technologist"');
     expect(msg).toContain("Cover forms.");

@@ -45,10 +45,12 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "No Anthropic API key configured. Add your key in Settings." }, { status: 402 });
     }
 
-    const { studentLevel, targetAudience } = courseAiInputs(course);
+    const { studentLevel, targetAudience, sources } = courseAiInputs(course);
     try {
       const result = await generateCourseMap(settings.anthropicKey, {
         courseTitle: course.title,
+        description: course.description,
+        sources,
         program: resolveProgramContext(course),
         studentLevel,
         audience: targetAudience,
