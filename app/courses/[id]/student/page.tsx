@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import type { Lesson } from "@/types/lesson";
+import CourseMapView, { type PublicModule, type PublicStartHere } from "@/components/CourseMapView";
 
 interface PublicCourse {
   id: string;
@@ -13,6 +14,8 @@ interface PublicCourse {
   subject?: string;
   industry?: string;
   lessons: Pick<Lesson, "id" | "title" | "subtitle" | "topics" | "deadline" | "tag" | "status" | "folderUrl">[];
+  modules?: PublicModule[];
+  startHere?: PublicStartHere;
 }
 
 export default function StudentCoursePage() {
@@ -67,6 +70,8 @@ export default function StudentCoursePage() {
           </span>
         </div>
       </div>
+
+      <CourseMapView modules={course.modules ?? []} startHere={course.startHere} />
 
       {/* Lessons */}
       {course.lessons.length === 0 ? (

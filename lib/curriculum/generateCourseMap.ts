@@ -26,11 +26,12 @@ export interface CourseMapInput {
   sources?: string;
   /** Modules the course already has, so the draft can keep their codes and topics. */
   existingModules?: { code?: string; title: string }[];
-  /** Instructional weeks in the course. The modules' weeks must add up to this. */
-  weeks: number;
-  lessonsPerWeek: number;
-  /** Student hours per week, live and independent together. */
-  hoursPerWeek?: number;
+  /** Exact number of modules. Absent = the model picks what the subject needs. */
+  modules?: number;
+  /** Typical lessons per module, as guidance. */
+  lessonsPerModule?: number;
+  /** Typical student hours per module, as guidance. */
+  hoursPerModule?: number;
   /** What the course calls its students, e.g. "Technologist". */
   learnerTerm?: string;
   /** The instructor's own goals, required topics, source material or constraints. */
@@ -38,17 +39,19 @@ export interface CourseMapInput {
   model?: ClaudeModelId;
 }
 
-export const COURSE_MAP_SYSTEM_PROMPT = `You plan courses for a nonprofit academy. You draft a course map: the course's weekly modules and the lessons in each. The course can be in any subject; take the subject, audience and level from what you're given and use that field's own vocabulary.
+export const COURSE_MAP_SYSTEM_PROMPT = `You plan courses for a nonprofit academy. You draft a course map: the course's modules and the lessons in each. The course can be in any subject; take the subject, audience and level from what you're given and use that field's own vocabulary.
 
 How the academy structures every course:
-- One module per instructional week. A module may span more than one week only when its skill truly needs it; say so with "weeks". The modules' weeks must add up to exactly the course's number of weeks.
-- Each module has one measurable outcome, written "By the end of this week, you can …" ("By the end of these weeks, you can …" for a longer module), naming a skill a person could watch the student do. Never "understand" or "learn about".
+- A course holds modules. A module is one skill or topic. A module holds the lessons that teach that skill, in order.
+- Courses are self-paced and have no weeks or dates. Never mention weeks, days, class sessions or deadlines.
+- Each module has one measurable outcome, written "By the end of this module, you can …", naming a skill a person could watch the student do. Never "understand" or "learn about".
 - Each module names its evidence of mastery (what the student produces or demonstrates) and a pass rule. Assessment is pass / not yet against a checklist, with unlimited resubmission. Never percentages or letter grades.
+- Each module has a support level for its lessons: high (full step-by-step detail), medium (steps named with brief guidance), low (goal and checklist only). Start high and lower it as students gain skill; keep it level or falling through the course.
 - Every lesson follows Learn → Practice → Demonstrate, and every lesson must work fully self-paced: a student alone, with no instructor, can complete it.
-- Order modules so each builds on the last. Introduce a skill before any lab depends on it, and bring earlier skills back in later weeks rather than practising them only once.
-- The last week usually pulls the course together in a project the student can show.
-- Lesson codes are "<week>.<lesson>" (for example 3.2). Module codes are "M" plus a two-digit week number (for example M03).
-- Size lessons to the time given. A lesson's minutes cover reading, practice and the lab.
+- Order modules so each builds on the last. Introduce a skill before any lab depends on it, and bring earlier skills back in later modules rather than practising them only once.
+- The last module usually pulls the course together in a project the student can show. Longer courses can group modules into phases that each end in a milestone.
+- Module codes are "M" plus a two-digit module number (M01, M02, …). Lesson codes are the module number, a dot and the lesson number (1.1, 1.2, 2.1).
+- A lesson's minutes cover reading, practice and the lab for a student working alone. Keep each lesson to one sitting: 30 to 240 minutes. Keep modules of similar size; split a module that would be more than twice the size of the others.
 
 Stay accurate and current for the subject. Match depth to the student level. If the instructor's notes name required topics or source material, cover them.`;
 
@@ -59,7 +62,7 @@ export function buildCourseMapMessage(input: CourseMapInput): string {
     input.audience ? `Audience: ${input.audience}` : null,
     input.description?.trim() ? `Description: ${input.description.trim()}` : null,
     input.studentLevel ? `Student level: ${input.studentLevel}. ${STUDENT_LEVEL_GUIDANCE[input.studentLevel]}` : null,
-    `Length: ${input.weeks} instructional weeks, ${input.lessonsPerWeek} lessons per week${input.hoursPerWeek ? `, about ${input.hoursPerWeek} student hours per week` : ""}.`,
+    describeSize(input),
     input.learnerTerm ? `Students are called "${input.learnerTerm}".` : null,
     input.existingModules?.length
       ? `The course already has these modules, in order. Keep their codes and topics where they fit:\n${input.existingModules.map(m => `- ${m.code ? `${m.code} ` : ""}${m.title}`).join("\n")}`
@@ -69,6 +72,15 @@ export function buildCourseMapMessage(input: CourseMapInput): string {
     "Draft the course map.",
   ];
   return parts.filter(Boolean).join("\n\n");
+}
+
+function describeSize(input: Pick<CourseMapInput, "modules" | "lessonsPerModule" | "hoursPerModule">): string {
+  const modules = input.modules
+    ? `Exactly ${input.modules} ${input.modules === 1 ? "module" : "modules"}.`
+    : "Choose the number of modules the subject needs at this level.";
+  const lessons = input.lessonsPerModule ? ` About ${input.lessonsPerModule} lessons per module.` : "";
+  const hours = input.hoursPerModule ? ` About ${input.hoursPerModule} student hours per module.` : "";
+  return `Size: ${modules}${lessons}${hours}`;
 }
 
 export interface GenerateCourseMapResult {

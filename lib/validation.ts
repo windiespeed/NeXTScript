@@ -235,10 +235,10 @@ const courseSettings = z
     studentLevel: z.enum(["beginner", "intermediate", "advanced", ""]),
     sections: sectionList,
     sectionLabels,
-    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a YYYY-MM-DD date.").nullish(),
-    scaffoldBands: z.array(z.object({ fromWeek: z.number().int().min(1).max(200), level: scaffoldLevel })).max(20).nullish(),
     fadeDefault: z.object({ full: z.number().int().min(1).max(6), brief: z.number().int().min(0).max(6) }).nullish(),
     retryPolicy: z.string().max(2_000).nullish(),
+    paceHoursPerWeek: z.number().min(1).max(80).nullish(),
+    targetWeeks: z.number().int().min(1).max(260).nullish(),
     prerequisites: z.string().max(2_000).nullish(),
     courseOutcomes: z.array(z.string().max(300)).max(20).nullish(),
     learnerTerm: label.nullish(),
@@ -257,11 +257,11 @@ const courseModule = z.object({
   lessonIds: ids(),
   progressMode: progressMode.nullish(),
   solutionRevealAttempts: revealAttempts,
-  // Course map fields (MCA course layout plan): one module per instructional week by default.
+  // Course map fields: a module is one skill or topic, taught by its lessons.
   code: z.string().max(20).nullish(),
   outcome: z.string().max(300).nullish(),
   phase: label.nullish(),
-  weeks: z.number().int().min(1).max(52).nullish(),
+  scaffold: scaffoldLevel.nullish(),
   requiredEvidence: z.string().max(1_000).nullish(),
   threshold: z.string().max(300).nullish(),
 });

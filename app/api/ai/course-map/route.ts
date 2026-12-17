@@ -17,9 +17,9 @@ export const maxDuration = 300;
 
 const draftSchema = z.object({
   courseId: z.string().min(1).max(200),
-  weeks: z.number().int().min(1).max(52),
-  lessonsPerWeek: z.number().int().min(1).max(7),
-  hoursPerWeek: z.number().min(1).max(60).optional(),
+  modules: z.number().int().min(1).max(60).optional(),
+  lessonsPerModule: z.number().int().min(1).max(7).optional(),
+  hoursPerModule: z.number().min(1).max(200).optional(),
   notes: z.string().max(60_000).optional(),
 });
 
@@ -56,9 +56,9 @@ export async function POST(req: Request) {
         description: course.description,
         sources,
         existingModules: (course.modules ?? []).map(m => ({ code: m.code, title: m.title })),
-        weeks: input.weeks,
-        lessonsPerWeek: input.lessonsPerWeek,
-        hoursPerWeek: input.hoursPerWeek,
+        modules: input.modules,
+        lessonsPerModule: input.lessonsPerModule,
+        hoursPerModule: input.hoursPerModule,
         learnerTerm: course.settings?.learnerTerm,
         notes: input.notes,
         model: resolveAiModel(settings.preferredAiModel, { anthropic: true, gemini: false }, ["anthropic"]) as ClaudeModelId,

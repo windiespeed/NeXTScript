@@ -4,18 +4,19 @@ import { useEffect, useMemo, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import type { Course, ScaffoldBand, ScaffoldLevel } from "@/types/course";
+import type { Course, ScaffoldLevel } from "@/types/course";
 import type { Lesson } from "@/types/lesson";
 import {
   lessonStub,
   mapGaps,
-  moduleWeekRanges,
+  formatMinutes,
+  moduleMinutes,
   overlayMap,
-  scaffoldLevelForWeek,
+  paceGuide,
+  paceSummary,
+  realismWarnings,
+  scaffoldLevelForModule,
   toStoredModule,
-  totalWeeks,
-  weekDates,
-  weekLabel,
   type CourseMap,
   type CourseMapLesson,
   type MapModule,
@@ -27,10 +28,6 @@ const sectionHeading = "text-xs font-semibold uppercase tracking-widest text-[va
 const card = { background: "var(--bg-card)", border: "1px solid var(--border)" };
 const smallButton = "rounded-full px-2.5 py-1 text-[10px] font-semibold transition hover:opacity-80 disabled:opacity-40";
 const LEVELS: ScaffoldLevel[] = ["high", "medium", "low"];
-
-function shortDate(iso: string): string {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" });
-}
 
 function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (
@@ -44,8 +41,9 @@ function Field({ label, children, hint }: { label: string; children: React.React
 }
 
 /**
- * The course map: every module's week span, code, outcome, evidence and pass threshold, the course
- * start date and scaffold bands, and the Start Here prerequisites and outcomes. Everything here is
+ * The course map: Course > Modules > Lessons. Every module's code, outcome, evidence, pass
+ * threshold and support level, its lessons and their time; the pace guide; and the Start Here
+ * prerequisites and outcomes. Students see all of it on the student view. Everything here is
  * editable by hand. "Draft with AI" lays a draft over the current modules (overlayMap) for review
  * and editing; nothing is stored until Save map.
  */
@@ -59,16 +57,16 @@ export default function CourseMapPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
-  const [startDate, setStartDate] = useState("");
-  const [bands, setBands] = useState<ScaffoldBand[]>([]);
+  const [paceHours, setPaceHours] = useState<number | "">("");
+  const [targetWeeks, setTargetWeeks] = useState<number | "">("");
   const [modules, setModules] = useState<MapModule[]>([]);
   const [prerequisites, setPrerequisites] = useState("");
   const [courseOutcomes, setCourseOutcomes] = useState("");
   const [dirty, setDirty] = useState(false);
 
-  const [draftWeeks, setDraftWeeks] = useState(12);
-  const [draftLessons, setDraftLessons] = useState(3);
-  const [draftHours, setDraftHours] = useState(10);
+  const [draftModules, setDraftModules] = useState<number | "">("");
+  const [draftLessons, setDraftLessons] = useState<number | "">(4);
+  const [draftHours, setDraftHours] = useState<number | "">("");
   const [draftNotes, setDraftNotes] = useState("");
   const [drafting, setDrafting] = useState(false);
   const [draftMsg, setDraftMsg] = useState("");
@@ -89,19 +87,34 @@ export default function CourseMapPage() {
         setCourse(c);
         setLessons(Object.fromEntries((Array.isArray(ls) ? ls : []).map(l => [l.id, l])));
         setHasKey(!!settings.hasKey);
-        setStartDate(c.settings?.startDate ?? "");
-        setBands(c.settings?.scaffoldBands ?? []);
+        setPaceHours(c.settings?.paceHoursPerWeek ?? "");
+        setTargetWeeks(c.settings?.targetWeeks ?? "");
         setModules(c.modules ?? []);
         setPrerequisites(c.settings?.prerequisites ?? "");
         setCourseOutcomes((c.settings?.courseOutcomes ?? []).join("\n"));
-        if (c.modules?.length) setDraftWeeks(totalWeeks(c.modules));
+        if (c.modules?.length) setDraftModules(c.modules.length);
       })
       .catch(err => setLoadError(err instanceof Error ? err.message : "Couldn't load the course."))
       .finally(() => setLoading(false));
   }, [courseId]);
 
-  const ranges = useMemo(() => moduleWeekRanges(modules), [modules]);
-  const issues = useMemo(() => mapGaps(modules.map(toStoredModule), startDate), [modules, startDate]);
+  const issues = useMemo(() => mapGaps(modules.map(toStoredModule)), [modules]);
+  const minutesList = useMemo(() => modules.map(m => moduleMinutes(m, lessons)), [modules, lessons]);
+  const pace = useMemo(() => paceGuide(minutesList, paceHours || null), [minutesList, paceHours]);
+  const summary = paceSummary(minutesList, paceHours || null);
+  // Realism checks run on whatever is on the page, so an AI draft is checked as soon as it's laid over.
+  const warnings = useMemo(
+    () =>
+      realismWarnings({
+        lessonMinutes: modules.map(m => [
+          ...m.lessonIds.map(id => lessons[id]?.structured?.minutes ?? null),
+          ...(m.plannedLessons ?? []).map(p => p.minutes),
+        ]),
+        paceHoursPerWeek: paceHours || null,
+        targetWeeks: targetWeeks || null,
+      }),
+    [modules, lessons, paceHours, targetWeeks],
+  );
   const plannedCount = modules.reduce((n, m) => n + (m.plannedLessons?.length ?? 0), 0);
 
   function change(fn: () => void) {
@@ -161,7 +174,13 @@ export default function CourseMapPage() {
       const res = await fetch("/api/ai/course-map", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ courseId, weeks: draftWeeks, lessonsPerWeek: draftLessons, hoursPerWeek: draftHours || undefined, notes: draftNotes.trim() || undefined }),
+        body: JSON.stringify({
+          courseId,
+          modules: draftModules || undefined,
+          lessonsPerModule: draftLessons || undefined,
+          hoursPerModule: draftHours || undefined,
+          notes: draftNotes.trim() || undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Drafting failed.");
@@ -175,7 +194,7 @@ export default function CourseMapPage() {
       setDirty(true);
       setSaveMsg("");
       setDraftMsg(
-        `Draft loaded: ${map.modules.length} modules over ${totalWeeks(map.modules)} weeks.` +
+        `Draft loaded: ${map.modules.length} modules, ${map.modules.reduce((n, m) => n + m.lessons.length, 0)} lessons.` +
           (kept ? ` ${kept} existing module${kept === 1 ? "" : "s"} the draft didn't match ${kept === 1 ? "is" : "are"} kept at the end.` : "") +
           " Nothing is saved yet: review and edit below, then Save map.",
       );
@@ -214,7 +233,6 @@ export default function CourseMapPage() {
       setModules(saved);
       setLessons(prev => ({ ...prev, ...Object.fromEntries(created.map(l => [l.id, l])) }));
 
-      const sortedBands = [...bands].sort((a, b) => a.fromWeek - b.fromWeek);
       const outcomesList = courseOutcomes.split("\n").map(o => o.trim()).filter(Boolean);
       const res = await fetch(`/api/courses/${courseId}`, {
         method: "PUT",
@@ -222,8 +240,8 @@ export default function CourseMapPage() {
         body: JSON.stringify({
           modules: saved.map(toStoredModule),
           settings: {
-            startDate: startDate || null,
-            scaffoldBands: sortedBands.length ? sortedBands : null,
+            paceHoursPerWeek: paceHours || null,
+            targetWeeks: targetWeeks || null,
             prerequisites: prerequisites.trim() || null,
             courseOutcomes: outcomesList.length ? outcomesList : null,
           },
@@ -232,7 +250,6 @@ export default function CourseMapPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Couldn't save the map.");
       setCourse(data);
-      setBands(sortedBands);
       setDirty(false);
       setDraftMsg("");
       setSaveMsg(created.length ? `Map saved. ${created.length} lessons created as drafts.` : "Map saved.");
@@ -246,7 +263,6 @@ export default function CourseMapPage() {
   if (loading) return <div className="py-20 text-center text-sm" style={{ color: "var(--accent-text)" }}>Loading…</div>;
   if (loadError || !course) return <div className="py-20 text-center text-sm" style={{ color: "var(--danger-text)" }}>{loadError || "Course not found."}</div>;
 
-  const weeksTotal = totalWeeks(modules);
 
   return (
     <div className="space-y-6 pb-24">
@@ -261,8 +277,9 @@ export default function CourseMapPage() {
       <div>
         <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>Course Map</h1>
         <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-          One module per instructional week by default. Each module has an outcome, the evidence that proves it, and a pass threshold.
-          {modules.length > 0 && ` ${modules.length} modules over ${weeksTotal} weeks.`}
+          A course holds modules, one skill or topic each, and each module holds the lessons that teach it. Every module has an outcome, the evidence that
+          proves it, and a pass rule. Students see all of this, with the pace guide, on the student view.
+          {modules.length > 0 && ` ${modules.length} modules${summary ? `. ${summary}` : "."}`}
         </p>
       </div>
 
@@ -275,14 +292,14 @@ export default function CourseMapPage() {
           and a module that already has lessons keeps them.
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Field label="Weeks">
-            <input type="number" min={1} max={52} value={draftWeeks} onChange={e => setDraftWeeks(Math.max(1, Math.min(52, Number(e.target.value) || 1)))} className={inputClass} style={inputStyle} />
+          <Field label="Modules" hint="(blank: AI decides)">
+            <input type="number" min={1} max={60} value={draftModules} onChange={e => setDraftModules(e.target.value ? Math.max(1, Math.min(60, Number(e.target.value) || 1)) : "")} className={inputClass} style={inputStyle} />
           </Field>
-          <Field label="Lessons per week">
-            <input type="number" min={1} max={7} value={draftLessons} onChange={e => setDraftLessons(Math.max(1, Math.min(7, Number(e.target.value) || 1)))} className={inputClass} style={inputStyle} />
+          <Field label="Lessons per module" hint="(about)">
+            <input type="number" min={1} max={7} value={draftLessons} onChange={e => setDraftLessons(e.target.value ? Math.max(1, Math.min(7, Number(e.target.value) || 1)) : "")} className={inputClass} style={inputStyle} />
           </Field>
-          <Field label="Hours per week">
-            <input type="number" min={1} max={60} value={draftHours} onChange={e => setDraftHours(Math.max(0, Math.min(60, Number(e.target.value) || 0)))} className={inputClass} style={inputStyle} />
+          <Field label="Hours per module" hint="(about, optional)">
+            <input type="number" min={1} max={200} value={draftHours} onChange={e => setDraftHours(e.target.value ? Math.max(1, Math.min(200, Number(e.target.value) || 1)) : "")} className={inputClass} style={inputStyle} />
           </Field>
         </div>
         <Field label="Notes" hint="(optional: topics to cover, tools, final project)">
@@ -313,35 +330,21 @@ export default function CourseMapPage() {
 
       {/* Course settings for the map */}
       <div className="rounded-3xl p-6 space-y-4" style={card}>
-        <p className={sectionHeading}>Schedule, scaffolding and Start Here</p>
+        <p className={sectionHeading}>Pace guide and Start Here</p>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Field label="Start date" hint="(week 1 starts here)">
-            <input type="date" value={startDate} onChange={e => change(() => setStartDate(e.target.value))} className={inputClass} style={inputStyle} />
+          <Field label="Study hours a week" hint="(the pace the course is planned around)">
+            <input type="number" min={1} max={80} value={paceHours} placeholder="e.g. 10"
+              onChange={e => change(() => setPaceHours(e.target.value ? Math.max(1, Math.min(80, Number(e.target.value) || 1)) : ""))}
+              className={inputClass} style={inputStyle} />
           </Field>
-        </div>
-        <div className="space-y-2">
-          <p className="text-[11px] font-semibold" style={{ color: "var(--text-secondary)" }}>
-            Scaffold level by week <span className="font-normal" style={{ color: "var(--text-muted)" }}>(how much the materials give away; each band runs until the next. None = high throughout.)</span>
-          </p>
-          {bands.map((b, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <span className="text-xs" style={{ color: "var(--text-secondary)" }}>From week</span>
-              <input type="number" min={1} max={200} value={b.fromWeek} aria-label="From week"
-                onChange={e => change(() => setBands(prev => prev.map((x, j) => (j === i ? { ...x, fromWeek: Math.max(1, Number(e.target.value) || 1) } : x))))}
-                className={`${inputClass} !w-20`} style={inputStyle} />
-              <select value={b.level} aria-label="Scaffold level"
-                onChange={e => change(() => setBands(prev => prev.map((x, j) => (j === i ? { ...x, level: e.target.value as ScaffoldLevel } : x))))}
-                className={`${inputClass} !w-28`} style={inputStyle}>
-                {LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
-              </select>
-              <button type="button" onClick={() => change(() => setBands(prev => prev.filter((_, j) => j !== i)))}
-                className={smallButton} style={{ color: "var(--danger-text)" }}>Remove</button>
-            </div>
-          ))}
-          <button type="button" className={smallButton} style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}
-            onClick={() => change(() => setBands(prev => [...prev, { fromWeek: prev.length ? Math.min(weeksTotal || 1, prev[prev.length - 1].fromWeek + 4) : 1, level: LEVELS[Math.min(prev.length, 2)] }]))}>
-            + Add band
-          </button>
+          <Field label="Finish in about" hint="(weeks, optional)">
+            <input type="number" min={1} max={260} value={targetWeeks} placeholder="e.g. 12"
+              onChange={e => change(() => setTargetWeeks(e.target.value ? Math.max(1, Math.min(260, Number(e.target.value) || 1)) : ""))}
+              className={inputClass} style={inputStyle} />
+          </Field>
+          <div className="text-xs self-end pb-1.5" style={{ color: "var(--text-secondary)" }}>
+            {summary ?? "Module time comes from its lessons' minutes. Add lessons with times to see the pace."}
+          </div>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Prerequisites" hint="(Start Here page)">
@@ -351,6 +354,11 @@ export default function CourseMapPage() {
             <textarea value={courseOutcomes} rows={3} onChange={e => change(() => setCourseOutcomes(e.target.value))} className={inputClass} style={inputStyle} />
           </Field>
         </div>
+        {warnings.some(x => x.module === null) && (
+          <ul className="text-[11px] list-disc pl-4" style={{ color: "var(--warning-text, #d97706)" }}>
+            {warnings.filter(x => x.module === null).map((x, i) => <li key={i}>⚠ {x.message}</li>)}
+          </ul>
+        )}
         {issues.some(x => x.module === null) && (
           <ul className="text-[11px] list-disc pl-4" style={{ color: "var(--text-muted)" }}>
             {issues.filter(x => x.module === null).map((x, i) => <li key={i}>{x.message}</li>)}
@@ -361,23 +369,20 @@ export default function CourseMapPage() {
       {/* Modules */}
       <div className="space-y-4">
         {modules.map((m, mi) => {
-          const range = ranges[mi];
-          const dates = weekDates(startDate, range);
-          const span = range.end - range.start + 1;
           const existing = m.lessonIds.map(id => lessons[id]).filter(Boolean);
-          const minutes =
-            existing.reduce((s, l) => s + (l.structured?.minutes ?? 0), 0) + (m.plannedLessons ?? []).reduce((s, p) => s + p.minutes, 0);
+          const minutes = minutesList[mi];
+          const inherited = scaffoldLevelForModule(modules, mi - 1);
           const moduleIssues = issues.filter(x => x.module === mi);
+          const moduleWarnings = warnings.filter(x => x.module === mi);
           return (
             <div key={m.id} className="rounded-3xl p-5 space-y-3" style={card}>
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-text)]" style={{ background: "var(--accent-bg)" }}>
-                  {weekLabel(range)}
+                  Module {mi + 1}
                 </span>
-                {dates && <span className="text-[11px]" style={{ color: "var(--text-secondary)" }}>{shortDate(dates.from)} – {shortDate(dates.to)}</span>}
                 <span className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                  · scaffold {scaffoldLevelForWeek(bands, range.start)}
-                  {minutes > 0 && ` · about ${(minutes / 60 / span).toFixed(1)} h/week`}
+                  {minutes > 0 ? `about ${formatMinutes(minutes)}` : "no lesson times yet"}
+                  {pace[mi] && ` · on pace: done by about week ${pace[mi].byWeek}`}
                 </span>
                 <div className="ml-auto flex gap-1">
                   <button type="button" disabled={mi === 0} onClick={() => moveModule(mi, -1)} className={smallButton} style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }} aria-label="Move up">↑</button>
@@ -394,20 +399,25 @@ export default function CourseMapPage() {
                   <Field label="Title"><input value={m.title} onChange={e => patchModule(mi, { title: e.target.value })} className={inputClass} style={inputStyle} /></Field>
                 </div>
                 <div className="col-span-2 sm:col-span-1">
-                  <Field label="Weeks"><input type="number" min={1} max={52} value={m.weeks ?? 1} onChange={e => patchModule(mi, { weeks: Math.max(1, Math.min(52, Number(e.target.value) || 1)) })} className={inputClass} style={inputStyle} /></Field>
+                  <Field label="Support">
+                    <select value={m.scaffold ?? ""} onChange={e => patchModule(mi, { scaffold: (e.target.value || undefined) as ScaffoldLevel | undefined })} className={inputClass} style={inputStyle}>
+                      <option value="">{mi === 0 ? "high (default)" : `same as before (${inherited})`}</option>
+                      {LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
+                    </select>
+                  </Field>
                 </div>
                 <div className="col-span-4 sm:col-span-1">
                   <Field label="Phase"><input value={m.phase ?? ""} onChange={e => patchModule(mi, { phase: e.target.value })} placeholder="optional" className={inputClass} style={inputStyle} /></Field>
                 </div>
               </div>
-              <Field label="Outcome" hint="(By the end of this week, you can …)">
+              <Field label="Outcome" hint="(By the end of this module, you can …)">
                 <textarea value={m.outcome ?? ""} maxLength={300} rows={2} onChange={e => patchModule(mi, { outcome: e.target.value })} className={inputClass} style={inputStyle} />
               </Field>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Field label="Required evidence">
                   <textarea value={m.requiredEvidence ?? ""} maxLength={1000} rows={2} onChange={e => patchModule(mi, { requiredEvidence: e.target.value })} className={inputClass} style={inputStyle} />
                 </Field>
-                <Field label="Pass threshold">
+                <Field label="Pass rule">
                   <textarea value={m.threshold ?? ""} maxLength={300} rows={2} onChange={e => patchModule(mi, { threshold: e.target.value })} className={inputClass} style={inputStyle} />
                 </Field>
               </div>
@@ -433,6 +443,11 @@ export default function CourseMapPage() {
                 <button type="button" onClick={() => addPlanned(mi)} className={smallButton} style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}>+ Plan a lesson</button>
               </div>
 
+              {moduleWarnings.length > 0 && (
+                <ul className="text-[11px] list-disc pl-4" style={{ color: "var(--warning-text, #d97706)" }}>
+                  {moduleWarnings.map((x, i) => <li key={i}>⚠ {x.message}</li>)}
+                </ul>
+              )}
               {moduleIssues.length > 0 && (
                 <ul className="text-[11px] list-disc pl-4" style={{ color: "var(--text-muted)" }}>
                   {moduleIssues.map((x, i) => <li key={i}>{x.message}</li>)}
@@ -450,7 +465,10 @@ export default function CourseMapPage() {
       {/* Save bar */}
       <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 rounded-full px-4 py-2 flex items-center gap-3 shadow-lg" style={card}>
         <span className="text-xs" style={{ color: saveError ? "var(--danger-text)" : "var(--text-secondary)" }}>
-          {saveError || saveMsg || (dirty ? `Unsaved changes${plannedCount ? ` · ${plannedCount} lessons to create` : ""}` : issues.length ? `${issues.length} things still missing` : "Map complete")}
+          {saveError || saveMsg || [
+            dirty ? `Unsaved changes${plannedCount ? ` · ${plannedCount} lessons to create` : ""}` : issues.length ? `${issues.length} things still missing` : "Map complete",
+            warnings.length ? `${warnings.length} timing ${warnings.length === 1 ? "warning" : "warnings"}` : null,
+          ].filter(Boolean).join(" · ")}
         </span>
         <button type="button" onClick={handleSave} disabled={saving || !dirty}
           className="rounded-full px-4 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50" style={{ background: "var(--accent)" }}>
