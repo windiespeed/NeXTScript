@@ -8,7 +8,7 @@ import { getDb } from "@/lib/firebase";
 import { mergeDoc } from "@/lib/firestoreTx";
 import { serverError } from "@/lib/apiErrors";
 import { readBody } from "@/lib/validation";
-import { CourseMapSchema, lessonStub, moduleFromMap } from "@/lib/curriculum/courseMap";
+import { CourseMapSchema, lessonStub, overlayMap, toStoredModule } from "@/lib/curriculum/courseMap";
 import type { Course, CourseModule } from "@/types/course";
 
 export const dynamic = "force-dynamic";
@@ -17,9 +17,10 @@ export const maxDuration = 300;
 const applySchema = z.object({ map: CourseMapSchema });
 
 /**
- * Applies a reviewed course map: creates a draft lesson for each map lesson and appends the map's
- * modules to the course, in order. Existing modules and lessons are never changed or removed. The
- * map's prerequisites and outcomes go to the course settings for the Start Here page.
+ * Applies a course map in one step, without the Course Map page's review (for scripts and imports).
+ * The map is laid over the course's modules with overlayMap(): modules are matched by code, a
+ * matched module keeps its lessons, and lessons are created only for modules that have none. So
+ * applying the same map twice adds nothing the second time. Existing lessons are never changed.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -37,28 +38,34 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const { map } = parsed.data;
 
     // Lessons first, in map order, so the modules can list their ids.
-    const newModules: CourseModule[] = [];
-    const newLessonIds: string[] = [];
-    for (const m of map.modules) {
+    const laid = overlayMap(course.modules ?? [], map);
+    const created = new Map<string, string[]>();
+    for (const m of laid) {
       const ids: string[] = [];
-      for (const l of m.lessons) {
-        const lesson = await store.create(lessonStub(l, id), email);
-        ids.push(lesson.id);
-      }
-      newLessonIds.push(...ids);
-      newModules.push(moduleFromMap(m, ids));
+      for (const l of m.plannedLessons ?? []) ids.push((await store.create(lessonStub(l, id), email)).id);
+      if (ids.length) created.set(m.id, ids);
     }
+    const newLessonIds = [...created.values()].flat();
 
-    // One transaction for the course, so a concurrent edit to its modules isn't lost.
-    const updated = await mergeDoc<Course>(getDb().collection("courses").doc(id), existing => ({
-      ...existing,
-      lessonIds: [...(existing.lessonIds ?? []), ...newLessonIds.filter(l => !(existing.lessonIds ?? []).includes(l))],
-      modules: [...(existing.modules ?? []), ...newModules],
-      settings: { ...existing.settings, prerequisites: map.prerequisites, courseOutcomes: map.courseOutcomes },
-      updatedAt: new Date().toISOString(),
-    }));
+    // One transaction for the course. Modules edited meanwhile keep their current lessons.
+    const updated = await mergeDoc<Course>(getDb().collection("courses").doc(id), existing => {
+      const current = new Map((existing.modules ?? []).map(m => [m.id, m]));
+      const modules: CourseModule[] = laid.map(m => {
+        const lessonIds = [...(current.get(m.id)?.lessonIds ?? m.lessonIds), ...(created.get(m.id) ?? [])];
+        return toStoredModule({ ...current.get(m.id), ...m, lessonIds });
+      });
+      const placed = new Set(modules.map(m => m.id));
+      return {
+        ...existing,
+        lessonIds: [...(existing.lessonIds ?? []), ...newLessonIds.filter(l => !(existing.lessonIds ?? []).includes(l))],
+        modules: [...modules, ...(existing.modules ?? []).filter(m => !placed.has(m.id))],
+        settings: { ...existing.settings, prerequisites: map.prerequisites, courseOutcomes: map.courseOutcomes },
+        updatedAt: new Date().toISOString(),
+      };
+    });
 
-    return NextResponse.json({ course: updated, modulesAdded: newModules.length, lessonsAdded: newLessonIds.length }, { status: 201 });
+    const modulesAdded = laid.filter(m => !(course.modules ?? []).some(e => e.id === m.id)).length;
+    return NextResponse.json({ course: updated, modulesAdded, lessonsAdded: newLessonIds.length }, { status: 201 });
   } catch (err) {
     return serverError(err, "course map apply");
   }

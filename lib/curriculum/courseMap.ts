@@ -1,24 +1,15 @@
 /**
- * Course map drafting: the AI proposes a course's weekly modules and the lessons in each, following
- * the MCA course layout plan (one module per instructional week, each with a measurable outcome and
- * evidence of mastery; Learn → Practice → Demonstrate). Subject-agnostic: the course's own settings
- * say what it teaches.
+ * Course maps: a course's weekly modules (code, outcome, weeks, phase, evidence, threshold) and the
+ * lessons in each, following the MCA course layout plan (one module per instructional week, each
+ * with a measurable outcome and evidence of mastery). Subject-agnostic.
  *
- * Drafting never saves anything. The instructor reviews the draft, then applies it, which appends
- * modules and lesson stubs to the course (planCourseMapApply below). Nothing existing is changed.
- *
- * Same call shape as lib/deck/generate.ts: the JSON Schema goes in the system prompt, the reply is
- * checked against CourseMapSchema, and a reply that breaks a rule gets one repair turn.
+ * The map lives on the course itself (Course.modules and a few CourseSettings fields). This file is
+ * client-safe: the draft's shape and rules, week arithmetic for the Course Map page, and how a
+ * draft is laid over the modules a course already has. The AI call is in generateCourseMap.ts.
  */
-import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { v4 as uuidv4 } from "uuid";
-import { toStructuredOutputSchema } from "@/lib/deck/wireSchema";
-import { describeIssues, extractJson } from "@/lib/deck/generate";
-import { DEFAULT_MODEL, getAiModel, type ClaudeModelId } from "@/lib/aiModels";
-import { describeProgram, type ProgramContext } from "@/lib/programContext";
-import { STUDENT_LEVEL_GUIDANCE, type StudentLevel } from "@/lib/studentLevel";
-import type { CourseModule } from "@/types/course";
+import type { CourseModule, ScaffoldBand, ScaffoldLevel } from "@/types/course";
 import type { LessonInput } from "@/types/lesson";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -33,7 +24,7 @@ export const CourseMapLessonSchema = z.object({
 export const CourseMapModuleSchema = z.object({
   code: text(20).describe('Module identifier, e.g. "M03".'),
   title: text(60).describe("The week's skill or project milestone."),
-  outcome: text(300).describe('Starts "By the end of this week, you can" and names one measurable skill.'),
+  outcome: text(300).describe('Starts "By the end of this week, you can" ("these weeks" for a longer module) and names one measurable skill.'),
   weeks: z.number().int().min(1).max(8).describe("Instructional weeks this module spans. Usually 1."),
   phase: text(60).optional().describe("Optional group of modules that ends in a milestone. Use only for longer courses."),
   requiredEvidence: text(200).describe("What the student produces or demonstrates to show mastery."),
@@ -52,141 +43,42 @@ export type CourseMapLesson = z.infer<typeof CourseMapLessonSchema>;
 export type CourseMapModule = z.infer<typeof CourseMapModuleSchema>;
 export type CourseMap = z.infer<typeof CourseMapSchema>;
 
-export interface CourseMapInput {
-  courseTitle: string;
-  program?: Partial<ProgramContext>;
-  studentLevel?: StudentLevel;
-  /** The course's Grade Level, e.g. "Adult learners". */
-  audience?: string;
-  /** Instructional weeks in the course. The modules' weeks must add up to this. */
-  weeks: number;
-  lessonsPerWeek: number;
-  /** Student hours per week, live and independent together. */
-  hoursPerWeek?: number;
-  /** What the course calls its students, e.g. "Technologist". */
-  learnerTerm?: string;
-  /** The instructor's own goals, required topics, source material or constraints. */
-  notes?: string;
-  model?: ClaudeModelId;
+export interface MapRuleIssue {
+  path: PropertyKey[];
+  message: string;
 }
 
-export const COURSE_MAP_SYSTEM_PROMPT = `You plan courses for a nonprofit academy. You draft a course map: the course's weekly modules and the lessons in each. The course can be in any subject; take the subject, audience and level from what you're given and use that field's own vocabulary.
+const OUTCOME_START = /^by the end of (this week|these (two |three |four |\d+ )?weeks|week \d+|weeks \d+)/i;
 
-How the academy structures every course:
-- One module per instructional week. A module may span more than one week only when its skill truly needs it; say so with "weeks". The modules' weeks must add up to exactly the course's number of weeks.
-- Each module has one measurable outcome, written "By the end of this week, you can …", naming a skill a person could watch the student do. Never "understand" or "learn about".
-- Each module names its evidence of mastery (what the student produces or demonstrates) and a pass rule. Assessment is pass / not yet against a checklist, with unlimited resubmission. Never percentages or letter grades.
-- Every lesson follows Learn → Practice → Demonstrate, and every lesson must work fully self-paced: a student alone, with no instructor, can complete it.
-- Order modules so each builds on the last. Introduce a skill before any lab depends on it, and bring earlier skills back in later weeks rather than practising them only once.
-- The last week usually pulls the course together in a project the student can show.
-- Lesson codes are "<week>.<lesson>" (for example 3.2). Module codes are "M" plus a two-digit week number (for example M03).
-- Size lessons to the time given. A lesson's minutes cover reading, practice and the lab.
-
-Stay accurate and current for the subject. Match depth to the student level. If the instructor's notes name required topics or source material, cover them.`;
-
-export function buildCourseMapMessage(input: CourseMapInput): string {
-  const parts = [
-    `Course: ${input.courseTitle}`,
-    describeProgram(input.program) ? `Program: ${describeProgram(input.program)}` : null,
-    input.audience ? `Audience: ${input.audience}` : null,
-    input.studentLevel ? `Student level: ${input.studentLevel}. ${STUDENT_LEVEL_GUIDANCE[input.studentLevel]}` : null,
-    `Length: ${input.weeks} instructional weeks, ${input.lessonsPerWeek} lessons per week${input.hoursPerWeek ? `, about ${input.hoursPerWeek} student hours per week` : ""}.`,
-    input.learnerTerm ? `Students are called "${input.learnerTerm}".` : null,
-    input.notes?.trim() ? `Instructor notes:\n<notes>\n${input.notes.trim()}\n</notes>` : null,
-    "Draft the course map.",
-  ];
-  return parts.filter(Boolean).join("\n\n");
-}
-
-/** Rules the schema can't express. Returned as issues so the repair turn can name them. */
-export function courseMapIssues(map: CourseMap, input: Pick<CourseMapInput, "weeks">): { path: PropertyKey[]; message: string }[] {
-  const issues: { path: PropertyKey[]; message: string }[] = [];
+/**
+ * Rules the schema can't express. They go back to the model in the repair turn; a draft that still
+ * breaks one after the repair is returned with these as warnings, for the instructor to fix.
+ */
+export function courseMapIssues(map: CourseMap, input: { weeks: number }): MapRuleIssue[] {
+  const issues: MapRuleIssue[] = [];
   const total = map.modules.reduce((n, m) => n + m.weeks, 0);
   if (total !== input.weeks) {
     issues.push({ path: ["modules"], message: `The modules' weeks add up to ${total}; they must add up to exactly ${input.weeks}.` });
   }
-  const codes = new Set<string>();
+  const moduleCodes = new Set<string>();
+  const lessonCodes = new Set<string>();
   map.modules.forEach((m, i) => {
-    if (!/^by the end of this week, you can/i.test(m.outcome)) {
-      issues.push({ path: ["modules", i, "outcome"], message: 'Start the outcome with "By the end of this week, you can".' });
+    if (moduleCodes.has(m.code)) issues.push({ path: ["modules", i, "code"], message: `Module code "${m.code}" is used twice.` });
+    moduleCodes.add(m.code);
+    if (!OUTCOME_START.test(m.outcome)) {
+      issues.push({ path: ["modules", i, "outcome"], message: 'Start the outcome with "By the end of this week, you can" ("these weeks" for a module longer than one week).' });
     }
     m.lessons.forEach((l, j) => {
-      if (codes.has(l.code)) issues.push({ path: ["modules", i, "lessons", j, "code"], message: `Lesson code "${l.code}" is used twice.` });
-      codes.add(l.code);
+      if (lessonCodes.has(l.code)) issues.push({ path: ["modules", i, "lessons", j, "code"], message: `Lesson code "${l.code}" is used twice.` });
+      lessonCodes.add(l.code);
     });
   });
   return issues;
 }
 
-export class CourseMapGenerationError extends Error {
-  constructor(message: string, readonly reason: "refusal" | "max_tokens" | "invalid") {
-    super(message);
-    this.name = "CourseMapGenerationError";
-  }
-}
+// ── Lessons and modules from a map ───────────────────────────────────────────
 
-let systemPrompt: string | undefined;
-export function courseMapSystemPrompt(): string {
-  systemPrompt ??= `${COURSE_MAP_SYSTEM_PROMPT}
-
-Output format: reply with a single JSON object and nothing else (no prose, no markdown code fence). It must match this JSON Schema exactly, including every field marked required and the limits written in each description:
-${JSON.stringify(toStructuredOutputSchema(CourseMapSchema))}`;
-  return systemPrompt;
-}
-
-function textOf(message: Anthropic.Message): string {
-  return message.content.map(b => (b.type === "text" ? b.text : "")).join("");
-}
-
-export async function generateCourseMap(
-  apiKey: string,
-  input: CourseMapInput,
-  client = new Anthropic({ apiKey }),
-): Promise<{ map: CourseMap; model: ClaudeModelId; attempts: number; usage: { input: number; output: number } }> {
-  const model: ClaudeModelId = input.model ?? (DEFAULT_MODEL.anthropic as ClaudeModelId);
-  const effort = getAiModel(model).effort ?? "high";
-  const messages: Anthropic.MessageParam[] = [{ role: "user", content: buildCourseMapMessage(input) }];
-  const usage = { input: 0, output: 0 };
-
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    const message = await client.messages
-      .stream({ model, max_tokens: 64000, system: courseMapSystemPrompt(), output_config: { effort }, messages })
-      .finalMessage();
-    usage.input += message.usage.input_tokens;
-    usage.output += message.usage.output_tokens;
-
-    if (message.stop_reason === "refusal") {
-      throw new CourseMapGenerationError("The model declined to draft this course. Try rewording the notes.", "refusal");
-    }
-    if (message.stop_reason === "max_tokens") {
-      throw new CourseMapGenerationError("The course map was too long to finish. Try fewer weeks or lessons per week.", "max_tokens");
-    }
-
-    let json: unknown;
-    try {
-      json = JSON.parse(extractJson(textOf(message)));
-    } catch {
-      json = undefined;
-    }
-    const parsed = json === undefined ? null : CourseMapSchema.safeParse(json);
-    const problems = parsed?.success ? courseMapIssues(parsed.data, input) : parsed ? parsed.error.issues : null;
-    if (parsed?.success && problems!.length === 0) return { map: parsed.data, model, attempts: attempt, usage };
-
-    if (attempt === 2) {
-      throw new CourseMapGenerationError("The course map still broke the rules after a retry. Try again.", "invalid");
-    }
-    const list = problems ? describeIssues(problems, json) : "- The response wasn't valid JSON.";
-    messages.push(
-      { role: "assistant", content: message.content.filter(b => b.type === "text") },
-      { role: "user", content: `Some fields break the rules:\n${list}\n\nReturn the whole course map again with only these fixed.` },
-    );
-  }
-  throw new CourseMapGenerationError("Generation failed.", "invalid");
-}
-
-// ── Applying a reviewed map to a course ─────────────────────────────────────
-
-/** A lesson stub ready for store.create(): title, summary, code and time; everything else empty. */
+/** A lesson stub ready for store.create() or POST /api/lessons: title, summary, code and time; everything else empty. */
 export function lessonStub(lesson: CourseMapLesson, courseId: string): LessonInput {
   return {
     title: lesson.title,
@@ -214,17 +106,148 @@ export function lessonStub(lesson: CourseMapLesson, courseId: string): LessonInp
   };
 }
 
-/** The new module record for a map module, given the ids its lessons were created with. */
-export function moduleFromMap(m: CourseMapModule, lessonIds: string[]): CourseModule {
+/** The map fields of a map module, as stored on CourseModule. */
+function mapFields(m: CourseMapModule): Pick<CourseModule, "title" | "code" | "outcome" | "weeks" | "phase" | "requiredEvidence" | "threshold"> {
   return {
-    id: uuidv4(),
     title: m.title,
-    lessonIds,
     code: m.code,
     outcome: m.outcome,
     weeks: m.weeks,
-    ...(m.phase ? { phase: m.phase } : {}),
+    phase: m.phase,
     requiredEvidence: m.requiredEvidence,
     threshold: m.threshold,
   };
+}
+
+/** The new module record for a map module, given the ids its lessons were created with. */
+export function moduleFromMap(m: CourseMapModule, lessonIds: string[]): CourseModule {
+  return toStoredModule({ id: uuidv4(), lessonIds, ...mapFields(m) });
+}
+
+/** A module as the Course Map page holds it: the stored module plus lessons to create on save. */
+export interface MapModule extends CourseModule {
+  plannedLessons?: CourseMapLesson[];
+}
+
+const sameCode = (a?: string, b?: string) => !!a?.trim() && !!b?.trim() && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/**
+ * Lays a map over the modules a course already has. Applying the same map twice changes nothing
+ * the second time.
+ *
+ * - A map module matches the existing module with the same code. Failing that, it matches the
+ *   existing module at the same position if that module has no code yet (a module written by hand
+ *   before the map existed).
+ * - A matched module takes the map's title and map fields and keeps its id and lessons. The map's
+ *   lessons become planned lessons only when it has no lessons yet, so existing lessons are never
+ *   duplicated or moved.
+ * - Unmatched map modules are new, with all their lessons planned.
+ * - The result is in map order, followed by existing modules the map didn't match, unchanged.
+ */
+export function overlayMap(existing: CourseModule[], map: CourseMap, newId: () => string = uuidv4): MapModule[] {
+  const used = new Set<string>();
+  const laid: MapModule[] = map.modules.map((m, i) => {
+    let match = existing.find(e => !used.has(e.id) && sameCode(e.code, m.code));
+    if (!match && existing[i] && !existing[i].code?.trim() && !used.has(existing[i].id)) match = existing[i];
+    if (match) {
+      used.add(match.id);
+      return { ...match, ...mapFields(m), plannedLessons: match.lessonIds.length ? [] : m.lessons };
+    }
+    return { id: newId(), lessonIds: [], ...mapFields(m), plannedLessons: m.lessons };
+  });
+  return [...laid, ...existing.filter(e => !used.has(e.id))];
+}
+
+/** A module ready to store: planned lessons dropped, blank optional fields and the default week span removed. */
+export function toStoredModule(m: MapModule): CourseModule {
+  const { plannedLessons: _planned, ...rest } = m;
+  const out: CourseModule = { ...rest };
+  for (const key of ["code", "outcome", "phase", "requiredEvidence", "threshold"] as const) {
+    const v = out[key]?.trim();
+    if (v) out[key] = v;
+    else delete out[key];
+  }
+  if (!out.weeks || out.weeks === 1) delete out.weeks;
+  return out;
+}
+
+// ── Week arithmetic for the Course Map page ──────────────────────────────────
+
+export interface ModuleWeeks {
+  /** First instructional week of the module, from 1. */
+  start: number;
+  /** Last instructional week, inclusive. */
+  end: number;
+}
+
+/** Week spans for modules in course order. A module with no `weeks` counts as one week. */
+export function moduleWeekRanges(modules: Pick<CourseModule, "weeks">[]): ModuleWeeks[] {
+  let next = 1;
+  return modules.map(m => {
+    const span = Math.max(1, m.weeks ?? 1);
+    const range = { start: next, end: next + span - 1 };
+    next += span;
+    return range;
+  });
+}
+
+export function totalWeeks(modules: Pick<CourseModule, "weeks">[]): number {
+  return modules.reduce((sum, m) => sum + Math.max(1, m.weeks ?? 1), 0);
+}
+
+/** "Week 3" or "Weeks 3–4". */
+export function weekLabel(range: ModuleWeeks): string {
+  return range.start === range.end ? `Week ${range.start}` : `Weeks ${range.start}–${range.end}`;
+}
+
+/** Adds days to a YYYY-MM-DD date in UTC, so no time zone shifts the day. Null for a malformed date. */
+export function addDays(date: string, days: number): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!m) return null;
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + days)).toISOString().slice(0, 10);
+}
+
+/** First and last day of a week span, counting week 1 from the course start date. Null without a valid start date. */
+export function weekDates(startDate: string | undefined | null, range: ModuleWeeks): { from: string; to: string } | null {
+  if (!startDate) return null;
+  const from = addDays(startDate, (range.start - 1) * 7);
+  const to = addDays(startDate, range.end * 7 - 1);
+  return from && to ? { from, to } : null;
+}
+
+/** The scaffold level in force for a week: the band with the latest start on or before it. "high" when none applies. */
+export function scaffoldLevelForWeek(bands: ScaffoldBand[] | undefined | null, week: number): ScaffoldLevel {
+  let level: ScaffoldLevel = "high";
+  let from = 0;
+  for (const b of bands ?? []) {
+    if (b.fromWeek <= week && b.fromWeek >= from) {
+      level = b.level;
+      from = b.fromWeek;
+    }
+  }
+  return level;
+}
+
+export interface MapGap {
+  /** Index of the module in course order, or null for the whole course. */
+  module: number | null;
+  message: string;
+}
+
+/** What a saved map still lacks before it can drive week pages. Empty when complete. */
+export function mapGaps(modules: CourseModule[], startDate?: string | null): MapGap[] {
+  const gaps: MapGap[] = [];
+  if (!modules.length) gaps.push({ module: null, message: "Add at least one module." });
+  if (!startDate) gaps.push({ module: null, message: "Set the start date so each week gets its dates." });
+  const codes = new Map<string, number>();
+  modules.forEach((m, i) => {
+    const code = m.code?.trim();
+    if (!code) gaps.push({ module: i, message: "Add a module code." });
+    else if (codes.has(code.toLowerCase())) gaps.push({ module: i, message: `Module ${codes.get(code.toLowerCase())! + 1} also uses the code ${code}.` });
+    else codes.set(code.toLowerCase(), i);
+    if (!m.outcome?.trim()) gaps.push({ module: i, message: "Add the outcome (By the end of this week, you can …)." });
+    if (!m.requiredEvidence?.trim()) gaps.push({ module: i, message: "Add the required evidence." });
+    if (!m.threshold?.trim()) gaps.push({ module: i, message: "Add the pass threshold." });
+  });
+  return gaps;
 }
