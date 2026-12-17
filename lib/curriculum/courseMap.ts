@@ -235,55 +235,107 @@ export function paceSummary(moduleMinutesList: number[], hoursPerWeek: number | 
 // Warnings for the course builder when the time plan doesn't hold up. They never block saving, and
 // they run on AI drafts the moment they're laid over the map, before anything is saved.
 
-/** A lesson longer than this is too long for one sitting. */
+/** A lesson longer than this is too long for one sitting. Keep in step with the map prompt's 30–240 minutes. */
 export const MAX_LESSON_MINUTES = 240;
 /** A lesson shorter than this is probably too thin to Learn, Practice and Demonstrate. */
 export const MIN_LESSON_MINUTES = 20;
 /** Weekly study time above this is unlikely for most self-paced students. */
 export const MAX_REALISTIC_HOURS_PER_WEEK = 30;
 
+export interface RealismLesson {
+  /** Lesson code shown to students, e.g. "2.3". */
+  code?: string | null;
+  title: string;
+  /** null = no time estimate yet. */
+  minutes: number | null;
+}
+
 export interface RealismInput {
-  /** Per module, the minutes of each lesson in order (saved and planned). null = no time set. */
-  lessonMinutes: (number | null)[][];
+  /** Per module in course order, its lessons in order (saved and planned). */
+  modules: { code?: string | null; lessons: RealismLesson[] }[];
   paceHoursPerWeek?: number | null;
   targetWeeks?: number | null;
 }
 
-/** Where the time plan looks unrealistic. Module-level entries name the module by index. */
-export function realismWarnings({ lessonMinutes, paceHoursPerWeek, targetWeeks }: RealismInput): MapGap[] {
-  const out: MapGap[] = [];
-  const totals = lessonMinutes.map(ls => ls.reduce<number>((s, m) => s + (m ?? 0), 0));
-  const totalHours = totals.reduce((s, m) => s + m, 0) / 60;
-  const fmtH = (h: number) => `${Math.round(h * 10) / 10} h`;
+const hrs = (minutes: number) => `${Math.round((minutes / 60) * 10) / 10} h`;
+const time = (minutes: number) => (minutes < 60 ? `${minutes} min` : hrs(minutes));
+const lessonName = (l: RealismLesson) => (l.code?.trim() ? l.code.trim() : `"${l.title}"`);
+const listNames = (ls: RealismLesson[]) =>
+  ls.length === 1 ? lessonName(ls[0]) : `${ls.slice(0, -1).map(lessonName).join(", ")} and ${lessonName(ls[ls.length - 1])}`;
+/** "3.4–3.6" for a run of coded lessons, else a list. */
+const rangeNames = (ls: RealismLesson[]) =>
+  ls.length > 2 && ls[0].code && ls[ls.length - 1].code ? `${ls[0].code}–${ls[ls.length - 1].code}` : listNames(ls);
 
-  lessonMinutes.forEach((ls, i) => {
-    const long = ls.filter(m => m !== null && m > MAX_LESSON_MINUTES).length;
-    if (long) out.push({ module: i, message: `${long === 1 ? "A lesson is" : `${long} lessons are`} longer than ${MAX_LESSON_MINUTES / 60} hours, too long for one sitting. Consider splitting.` });
-    const thin = ls.filter(m => m !== null && m < MIN_LESSON_MINUTES).length;
-    if (thin) out.push({ module: i, message: `${thin === 1 ? "A lesson is" : `${thin} lessons are`} under ${MIN_LESSON_MINUTES} minutes, short for Learn, Practice and Demonstrate.` });
-    const missing = ls.filter(m => m === null).length;
-    if (missing) out.push({ module: i, message: `${missing === 1 ? "A lesson has" : `${missing} lessons have`} no time estimate, so the module's hours and the pace guide are too low.` });
+/**
+ * Where the time plan looks unrealistic, each with a concrete fix: which lesson to split or merge,
+ * which lessons to move to a new module, or the weekly hours and weeks that would make it fit.
+ */
+export function realismWarnings({ modules, paceHoursPerWeek, targetWeeks }: RealismInput): MapGap[] {
+  const out: MapGap[] = [];
+  const totals = modules.map(m => m.lessons.reduce((s, l) => s + (l.minutes ?? 0), 0));
+  const totalMinutes = totals.reduce((s, m) => s + m, 0);
+  const timed = modules.flatMap(m => m.lessons).filter(l => l.minutes);
+  const avgLesson = timed.length ? totalMinutes / timed.length : 0;
+
+  modules.forEach((m, i) => {
+    m.lessons.forEach((l, j) => {
+      if (l.minutes !== null && l.minutes > MAX_LESSON_MINUTES) {
+        const parts = Math.ceil(l.minutes / MAX_LESSON_MINUTES);
+        out.push({ module: i, message: `Lesson ${lessonName(l)} (${time(l.minutes)}) is too long for one sitting. Split it into ${parts} lessons of about ${time(Math.round(l.minutes / parts))} each.` });
+      }
+      if (l.minutes !== null && l.minutes < MIN_LESSON_MINUTES) {
+        const neighbour = m.lessons[j - 1] ?? m.lessons[j + 1];
+        const fix = neighbour ? `Merge it into ${lessonName(neighbour)}, or add practice to bring it to at least ${MIN_LESSON_MINUTES} min.` : `Add practice to bring it to at least ${MIN_LESSON_MINUTES} min.`;
+        out.push({ module: i, message: `Lesson ${lessonName(l)} (${time(l.minutes)}) is short for Learn, Practice and Demonstrate. ${fix}` });
+      }
+    });
+    const missing = m.lessons.filter(l => l.minutes === null);
+    if (missing.length) {
+      out.push({ module: i, message: `${listNames(missing)} ${missing.length === 1 ? "has" : "have"} no time estimate, so this module's hours and the pace guide are too low. Add ${missing.length === 1 ? "a time" : "times"} to ${missing.length === 1 ? "it" : "them"}.` });
+    }
   });
 
   // A module far bigger than the typical one is usually two skills, or a time estimate gone wrong.
   const sized = totals.filter(t => t > 0).sort((a, b) => a - b);
   if (sized.length >= 3) {
     const median = sized[Math.floor(sized.length / 2)];
-    totals.forEach((t, i) => {
-      if (t > median * 2.5) out.push({ module: i, message: `About ${fmtH(t / 60)}, more than twice the typical module (${fmtH(median / 60)}). Check the estimates, or split it into two modules.` });
+    modules.forEach((m, i) => {
+      const t = totals[i];
+      if (t <= median * 2.5) return;
+      // Keep lessons until the module reaches about the typical size; suggest moving the rest.
+      let kept = 0;
+      let cut = 0;
+      while (cut < m.lessons.length && (cut === 0 || kept + (m.lessons[cut].minutes ?? 0) <= median * 1.25)) {
+        kept += m.lessons[cut].minutes ?? 0;
+        cut++;
+      }
+      const moved = m.lessons.slice(cut);
+      const fix = moved.length
+        ? `Move ${rangeNames(moved)} (about ${hrs(t - kept)}) to a new module, leaving ${m.code?.trim() || "this module"} at about ${hrs(kept)}.`
+        : "Check the lesson estimates, or split its biggest lesson.";
+      out.push({ module: i, message: `About ${hrs(t)}, more than twice the typical module (${hrs(median)}). ${fix}` });
     });
   }
 
-  if (paceHoursPerWeek && paceHoursPerWeek > MAX_REALISTIC_HOURS_PER_WEEK) {
-    out.push({ module: null, message: `The pace guide assumes ${paceHoursPerWeek} study hours a week. Most self-paced students manage far less; over ${MAX_REALISTIC_HOURS_PER_WEEK} is unlikely.` });
+  if (paceHoursPerWeek && paceHoursPerWeek > MAX_REALISTIC_HOURS_PER_WEEK && totalMinutes > 0) {
+    const weeks = Math.ceil(totalMinutes / 60 / 15);
+    out.push({ module: null, message: `The pace guide assumes ${paceHoursPerWeek} study hours a week, more than most self-paced students manage. At 15 hours a week the course takes about ${weeks} weeks.` });
   }
-  if (targetWeeks && totalHours > 0) {
-    const needed = totalHours / targetWeeks;
-    if (paceHoursPerWeek && needed > paceHoursPerWeek * 1.1) {
-      const weeks = Math.ceil(totalHours / paceHoursPerWeek);
-      out.push({ module: null, message: `At ${paceHoursPerWeek} hours a week the course takes about ${weeks} weeks, not ${targetWeeks}. Finishing in ${targetWeeks} weeks needs about ${fmtH(needed)} a week. Cut content, raise the weekly hours, or allow more weeks.` });
-    } else if (!paceHoursPerWeek && needed > MAX_REALISTIC_HOURS_PER_WEEK) {
-      out.push({ module: null, message: `Finishing ${fmtH(totalHours)} of work in ${targetWeeks} weeks needs about ${fmtH(needed)} a week, more than most self-paced students manage.` });
+  if (targetWeeks && totalMinutes > 0) {
+    const neededPerWeek = Math.ceil(totalMinutes / 60 / targetWeeks);
+    if (paceHoursPerWeek && totalMinutes / 60 / targetWeeks > paceHoursPerWeek * 1.1) {
+      const weeks = Math.ceil(totalMinutes / 60 / paceHoursPerWeek);
+      const excess = totalMinutes - paceHoursPerWeek * 60 * targetWeeks;
+      const lessonsToCut = avgLesson ? Math.ceil(excess / avgLesson) : 0;
+      out.push({
+        module: null,
+        message:
+          `At ${paceHoursPerWeek} h/week the course takes about ${weeks} weeks, not ${targetWeeks}. ` +
+          `Raise the pace to ${neededPerWeek} h/week, allow ${weeks} weeks, or cut about ${hrs(excess)} of content${lessonsToCut ? ` (about ${lessonsToCut} ${lessonsToCut === 1 ? "lesson" : "lessons"})` : ""}.`,
+      });
+    } else if (!paceHoursPerWeek && neededPerWeek > MAX_REALISTIC_HOURS_PER_WEEK) {
+      const weeks = Math.ceil(totalMinutes / 60 / 15);
+      out.push({ module: null, message: `Finishing ${hrs(totalMinutes)} of work in ${targetWeeks} weeks needs about ${neededPerWeek} h/week, more than most self-paced students manage. Allow about ${weeks} weeks (15 h/week), or cut content.` });
     }
   }
   return out;

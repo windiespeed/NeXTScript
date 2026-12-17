@@ -230,35 +230,42 @@ describe("course map page helpers", () => {
 });
 
 describe("realismWarnings", () => {
-  const msgs = (w: { message: string }[]) => w.map(x => x.message).join(" | ");
+  const msgs = (w: { message: string }[]) => w.map(x => x.message);
+  let n = 0;
+  const mod = (code: string, minutes: (number | null)[]) => ({
+    code: `M0${code}`,
+    lessons: minutes.map((m, i) => ({ code: `${code}.${i + 1}`, title: `Lesson ${++n}`, minutes: m })),
+  });
 
   it("is quiet for a sensible plan", () => {
-    expect(realismWarnings({ lessonMinutes: [[90, 120], [90, 120], [120, 120]], paceHoursPerWeek: 8, targetWeeks: 2 })).toEqual([]);
+    expect(realismWarnings({ modules: [mod("1", [90, 120]), mod("2", [90, 120]), mod("3", [120, 120])], paceHoursPerWeek: 8, targetWeeks: 2 })).toEqual([]);
   });
 
-  it("flags lessons too long, too short or without a time", () => {
-    const w = realismWarnings({ lessonMinutes: [[300, 10, null]] });
+  it("says which lesson to split, merge or time", () => {
+    const w = realismWarnings({ modules: [mod("2", [60, 300, 10, null])] });
     expect(w.every(x => x.module === 0)).toBe(true);
-    expect(msgs(w)).toContain("longer than 4 hours");
-    expect(msgs(w)).toContain("under 20 minutes");
-    expect(msgs(w)).toContain("no time estimate");
+    expect(msgs(w)).toEqual([
+      "Lesson 2.2 (5 h) is too long for one sitting. Split it into 2 lessons of about 2.5 h each.",
+      "Lesson 2.3 (10 min) is short for Learn, Practice and Demonstrate. Merge it into 2.2, or add practice to bring it to at least 20 min.",
+      "2.4 has no time estimate, so this module's hours and the pace guide are too low. Add a time to it.",
+    ]);
   });
 
-  it("flags a module far bigger than the typical one", () => {
-    const w = realismWarnings({ lessonMinutes: [[120], [120], [120, 120, 120, 120]] });
-    expect(w).toHaveLength(1);
-    expect(w[0]).toMatchObject({ module: 2 });
-    expect(w[0].message).toContain("more than twice the typical module (2 h)");
+  it("names the lessons to move out of an oversized module", () => {
+    const w = realismWarnings({ modules: [mod("1", [120]), mod("2", [120]), mod("3", [120, 120, 120, 120, 120, 120])] });
+    expect(w).toEqual([{ module: 2, message: "About 12 h, more than twice the typical module (2 h). Move 3.2–3.6 (about 10 h) to a new module, leaving M03 at about 2 h." }]);
   });
 
-  it("flags a course that can't finish in the target weeks at the planned pace", () => {
+  it("gives the pace, weeks or cut that would meet the target", () => {
     // 30 h of work, 5 h a week, target 4 weeks
-    const w = realismWarnings({ lessonMinutes: [[180, 180, 180], [180, 180, 180], [180, 180, 180], [180]], paceHoursPerWeek: 5, targetWeeks: 4 });
-    expect(w).toEqual([{ module: null, message: "At 5 hours a week the course takes about 6 weeks, not 4. Finishing in 4 weeks needs about 7.5 h a week. Cut content, raise the weekly hours, or allow more weeks." }]);
+    const w = realismWarnings({ modules: [mod("1", [180, 180, 180]), mod("2", [180, 180, 180]), mod("3", [180, 180, 180]), mod("4", [180])], paceHoursPerWeek: 5, targetWeeks: 4 });
+    expect(msgs(w)).toEqual(["At 5 h/week the course takes about 6 weeks, not 4. Raise the pace to 8 h/week, allow 6 weeks, or cut about 10 h of content (about 4 lessons)."]);
   });
 
-  it("flags an unrealistic weekly load", () => {
-    expect(msgs(realismWarnings({ lessonMinutes: [[60]], paceHoursPerWeek: 40 }))).toContain("over 30 is unlikely");
-    expect(msgs(realismWarnings({ lessonMinutes: [[240, 240, 240, 240, 240]], targetWeeks: 0.5 as number }))).toContain("more than most self-paced students manage");
+  it("flags an unrealistic weekly load with a workable alternative", () => {
+    expect(msgs(realismWarnings({ modules: [mod("1", [240, 240, 240, 240, 240])], paceHoursPerWeek: 40 }))[0]).toBe(
+      "The pace guide assumes 40 study hours a week, more than most self-paced students manage. At 15 hours a week the course takes about 2 weeks.",
+    );
+    expect(msgs(realismWarnings({ modules: [mod("1", [240, 240, 240, 240, 240])], targetWeeks: 0.5 as number }))[0]).toContain("Allow about 2 weeks (15 h/week)");
   });
 });

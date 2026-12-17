@@ -106,10 +106,16 @@ export default function CourseMapPage() {
   const warnings = useMemo(
     () =>
       realismWarnings({
-        lessonMinutes: modules.map(m => [
-          ...m.lessonIds.map(id => lessons[id]?.structured?.minutes ?? null),
-          ...(m.plannedLessons ?? []).map(p => p.minutes),
-        ]),
+        modules: modules.map(m => ({
+          code: m.code,
+          lessons: [
+            ...m.lessonIds
+              .map(id => lessons[id])
+              .filter(Boolean)
+              .map(l => ({ code: l.structured?.code, title: l.title, minutes: l.structured?.minutes ?? null })),
+            ...(m.plannedLessons ?? []).map(p => ({ code: p.code, title: p.title, minutes: p.minutes })),
+          ],
+        })),
         paceHoursPerWeek: paceHours || null,
         targetWeeks: targetWeeks || null,
       }),
