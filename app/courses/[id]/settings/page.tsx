@@ -66,6 +66,7 @@ export default function CourseSettingsPage() {
   const [editTermYear, setEditTermYear] = useState("");
   const [editSemester, setEditSemester] = useState("");
   const [editSettings, setEditSettings] = useState<CourseSettings>(DEFAULT_COURSE_SETTINGS);
+  const [allLessonsStructured, setAllLessonsStructured] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveMsg, setSaveMsg] = useState("");
   const [saveError, setSaveError] = useState("");
@@ -130,7 +131,11 @@ export default function CourseSettingsPage() {
       fetch(`/api/courses/${courseId}`).then(r => r.json()),
       fetch(`/api/concepts?courseId=${courseId}`).then(r => r.json()),
       fetch("/api/user/settings").then(r => r.json()),
-    ]).then(([courseData, conceptData, settings]) => {
+      fetch(`/api/lessons?courseId=${courseId}`).then(r => (r.ok ? r.json() : [])).catch(() => []),
+    ]).then(([courseData, conceptData, settings, lessonData]) => {
+      // Slide headings only steer Notes to Slides; hide them when every lesson uses structured content.
+      const courseLessons: { structured?: unknown }[] = Array.isArray(lessonData) ? lessonData : [];
+      setAllLessonsStructured(courseLessons.length > 0 && courseLessons.every(l => !!l.structured));
       setHasAiKey(settings.hasKey ?? false);
       setCourseName(courseData.title ?? "");
       setEditTitle(courseData.title ?? "");
@@ -427,10 +432,11 @@ export default function CourseSettingsPage() {
 
         {/* Sections */}
         <div className="rounded-3xl p-6 space-y-4" style={{ background: "var(--bg-card)", border: "1px solid var(--border)" }}>
-          <p className={sectionHeading}>Sections</p>
+          <p className={sectionHeading}>Lesson sections</p>
           <SectionsEditor
             value={resolveSections({ course: { settings: editSettings } })}
             onChange={sections => patchSettings({ sections })}
+            showSlideHeadings={!allLessonsStructured}
           />
         </div>
 

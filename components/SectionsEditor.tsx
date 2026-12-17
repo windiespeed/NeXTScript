@@ -12,6 +12,10 @@ interface Props {
   value: SectionDef[];
   /** Called with the full replacement list on any edit — the caller persists it as-is. */
   onChange: (next: SectionDef[]) => void;
+  /** Show the "Slide heading" toggle (Notes to Slides only). The course settings page hides it when
+   * every lesson in the course uses structured content, whose decks come from that content. A hidden
+   * toggle keeps its saved value. Default true. */
+  showSlideHeadings?: boolean;
 }
 
 function newCustomSection(): SectionDef {
@@ -24,7 +28,7 @@ function newCustomSection(): SectionDef {
   };
 }
 
-export default function SectionsEditor({ value, onChange }: Props) {
+export default function SectionsEditor({ value, onChange, showSlideHeadings = true }: Props) {
   const [restorePickerOpen, setRestorePickerOpen] = useState(false);
   const removedBuiltinIds = BUILTIN_SECTION_IDS.filter(id => !value.some(s => s.id === id));
 
@@ -65,7 +69,9 @@ export default function SectionsEditor({ value, onChange }: Props) {
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <p className="text-xs -mt-1" style={{ color: "var(--text-muted)" }}>
-          {"Sections used for this course's lessons — Slide Deck, Overview Doc, AI Fill, and quiz generation."}
+          {showSlideHeadings
+            ? "The text sections every lesson in this course has. Used by the lesson form, AI Fill, quizzes, the Overview Doc and Notes to Slides headings."
+            : "The text sections every lesson in this course has. Used by the lesson form, AI Fill, quizzes and the Overview Doc. Slide headings are hidden because every lesson here uses structured content."}
         </p>
         <button type="button" onClick={resetToDefaults} className="text-xs shrink-0 hover:underline" style={{ color: "var(--accent-text)" }}>
           Reset to defaults
@@ -93,6 +99,7 @@ export default function SectionsEditor({ value, onChange }: Props) {
               style={inputStyle}
             />
             </div>
+            {showSlideHeadings && (
             <label className="flex items-center gap-1.5 shrink-0 text-[10px] font-semibold cursor-pointer select-none" style={{ color: "var(--text-secondary)" }} title="Notes to Slides: make this section a locked slide heading in every generated deck">
               <input
                 type="checkbox"
@@ -102,6 +109,7 @@ export default function SectionsEditor({ value, onChange }: Props) {
               />
               Slide heading
             </label>
+            )}
             <label className="flex items-center gap-1.5 shrink-0 text-[10px] font-semibold cursor-pointer select-none" style={{ color: "var(--text-secondary)" }} title="Include this section's content in the generated Overview Doc">
               <input
                 type="checkbox"
