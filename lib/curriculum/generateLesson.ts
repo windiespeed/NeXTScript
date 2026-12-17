@@ -41,7 +41,7 @@ What each part must do:
 - selfCheck: 2 to 4 end-of-lesson retrieval questions the student answers from memory.
 - nextLessonTeaser: one or two sentences leading into the next lesson, when there is one.
 - instructorNotes: facilitation notes, what to demonstrate live (and what to break on purpose), and where students predictably get stuck.
-- minutes: the lesson's time. Use the given time exactly when there is one.
+- minutes: the lesson's time, practice and lab included. A lesson is one sitting (30 to 240 minutes). Use the given time exactly when there is one, and size every part to fit it.
 
 Support level (how much the materials give away in this module):
 - high: walk through every step, show complete worked examples, give starter files.
