@@ -239,6 +239,8 @@ const courseSettings = z
     scaffoldBands: z.array(z.object({ fromWeek: z.number().int().min(1).max(200), level: scaffoldLevel })).max(20).nullish(),
     fadeDefault: z.object({ full: z.number().int().min(1).max(6), brief: z.number().int().min(0).max(6) }).nullish(),
     retryPolicy: z.string().max(2_000).nullish(),
+    prerequisites: z.string().max(2_000).nullish(),
+    courseOutcomes: z.array(z.string().max(300)).max(20).nullish(),
     learnerTerm: label.nullish(),
     instructorTerm: label.nullish(),
   })
