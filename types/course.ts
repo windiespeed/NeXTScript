@@ -30,6 +30,10 @@ export interface CourseSettings {
   fadeDefault?: { full: number; brief: number };
   /** How grading, retries and completion work (pass / not yet). Shown on the Start Here page. */
   retryPolicy?: string;
+  /** Start Here page: what a student needs before starting. */
+  prerequisites?: string;
+  /** Start Here page: what a student can do after the whole course. */
+  courseOutcomes?: string[];
   /** What this course calls students and instructors in generated text, e.g. "Technologist", "NeXTPert". */
   learnerTerm?: string;
   instructorTerm?: string;
