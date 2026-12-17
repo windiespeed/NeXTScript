@@ -63,6 +63,22 @@ Signed-in flows can be tested on Vercel preview deployments without signing in w
 
 Then open `/api/auth/signin` on the preview, enter the secret under "Preview test login", and you're signed in as the test user. The test login is never registered when `VERCEL_ENV=production`, and also works under `npm run dev`. See `lib/testLogin.ts`.
 
+## Importing structured lessons from files
+
+Until the lesson form has a structured editor, structured lessons are written as files and imported. One file per lesson, under `curriculum/<course>/`, either TypeScript (`export default defineLesson({ ... })`, which type-checks as you write) or JSON. The format is `LessonFileSchema` in `lib/curriculum/lessonFile.ts`; `curriculum/html-css/m02-l01-forms-and-labels.ts` is a complete example.
+
+```bash
+npm run import-lessons -- curriculum/html-css                          # check the files only
+npm run import-lessons -- curriculum/html-css --course <id>            # preview the import (writes nothing)
+npm run import-lessons -- curriculum/html-css --course <id> --apply    # import
+```
+
+- A file whose `structured.code` matches a lesson already in the course updates that lesson; any other file creates one. Running an import twice changes nothing new.
+- `module` names the course module by its code (e.g. `M02`) or exact title. New lessons go at the end of that module, in file-name order.
+- Misspelt or retired field names are errors, not silently dropped, and so is prose for a section the structured content already generates (Learning Targets, Guided Activity, Requirements Checklist, Common Problems, Rubric).
+- What a lesson still needs to run self-paced is printed as a warning; `--strict` makes it an error.
+- Every file is checked, and the whole import planned against the course, before anything is written.
+
 ## Workflow
 
 1. **Sign in with Google** (top right) — grants Drive/Slides/Docs/Forms access
