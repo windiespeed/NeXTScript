@@ -11,6 +11,7 @@ import { emptyQuestion } from "@/types/form";
 import { getSectionContent } from "@/lib/sections";
 import { clearDraft } from "@/lib/draftStorage";
 import { useDraftAutosave, useDraftRestore } from "@/hooks/useDraftAutosave";
+import { useDiscardDraftOnLeave } from "@/hooks/useDiscardDraftOnLeave";
 import { parsePastedQuestions } from "@/lib/parseQuestions";
 
 type Scope = "lesson" | "module" | "course" | "standalone";
@@ -106,6 +107,9 @@ function NewQuizPageInner() {
     selectedLessonIds: Array.from(selectedLessonIds),
     quizTitle, questions, mcCount, saCount, savedDraftId,
   });
+  // Once saved as a real quiz, the work lives server-side, so there's nothing left to discard.
+  const isDirty = !savedDraftId && !!(quizTitle.trim() || questions.length > 0);
+  const confirmLeave = useDiscardDraftOnLeave(draftKey, isDirty && !saving && !generating);
 
   useEffect(() => {
     // A genuine reload (F5) should still resume an in-progress draft — but any other way of
@@ -357,7 +361,7 @@ function NewQuizPageInner() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <button onClick={() => router.push(selectedCourseId ? `/courses/${selectedCourseId}` : "/courses")} className="text-sm text-[var(--accent-text)] hover:underline mb-2 block">
+        <button onClick={() => { if (confirmLeave()) router.push(selectedCourseId ? `/courses/${selectedCourseId}` : "/courses"); }} className="text-sm text-[var(--accent-text)] hover:underline mb-2 block">
           ← {selectedCourseId ? "Back to Course" : "Back to Courses"}
         </button>
         <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>New Quiz</h1>

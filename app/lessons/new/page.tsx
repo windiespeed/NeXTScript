@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import type { Course, CourseModule } from "@/types/course";
 import { clearDraft } from "@/lib/draftStorage";
 import { useDraftAutosave, useDraftRestore } from "@/hooks/useDraftAutosave";
+import { useDiscardDraftOnLeave } from "@/hooks/useDiscardDraftOnLeave";
 
 const inputClass = "w-full rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] transition placeholder:text-[var(--text-muted)]";
 const inputStyle = { background: "var(--bg-card-hover)", color: "var(--text-primary)", border: "1px solid var(--border)" };
@@ -68,6 +69,9 @@ function NewLessonInner() {
   useDraftAutosave<NewLessonDraft>(draftKey, {
     title, subtitle, lessonType, topics, deadline, selectedCourseId, selectedModuleId,
   });
+  const isDirty = !!(title.trim() || subtitle.trim() || topics.trim() || deadline.trim());
+  // Leaving the page (Cancel, Back, or any nav link) discards the draft; links and Back ask first.
+  const confirmLeave = useDiscardDraftOnLeave(draftKey, isDirty && !creating);
 
   useEffect(() => {
     Promise.all([
@@ -141,7 +145,7 @@ function NewLessonInner() {
   return (
     <div className="space-y-6">
       <div>
-        <button onClick={() => router.push(backHref)} className="text-sm text-[var(--accent-text)] hover:underline mb-2 block">
+        <button onClick={() => { if (confirmLeave()) router.push(backHref); }} className="text-sm text-[var(--accent-text)] hover:underline mb-2 block">
           ← {selectedCourseId ? "Back to Course" : "Back to Courses"}
         </button>
         <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>New Lesson</h1>
