@@ -285,6 +285,7 @@ export default function DriveCourseEditor({ driveId, onUnlink }: Props) {
       // the legacy fields above are frozen at whatever they were before that, so this must be
       // copied too or the duplicate would silently inherit stale/blank legacy content.
       sections: full.sections,
+      structured: full.structured,
       courseId: id, released: false, folder: full.folder ?? "",
     };
     // POST /api/lessons already registers the new lesson in this course's lessonIds

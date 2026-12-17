@@ -10,6 +10,7 @@ import { Readable } from "stream";
 import type { Lesson } from "@/types/lesson";
 import { DEFAULT_SECTIONS, type SectionDef } from "@/types/section";
 import { getSectionContent } from "@/lib/sections";
+import { questionsToForm } from "@/lib/curriculum/derive";
 import { parseClassicSlideBlocks } from "@/lib/lessonSeed";
 import type { SavedProject } from "@/types/project";
 import type { SlideNode } from "@/types/slideAst";
@@ -197,9 +198,10 @@ export function stripBullets(text: string): string {
 
 // ─── Docs (Assessment/Assignment Sheet) ──────────────────────────────────────
 
-/** getSectionContent() plus the legacy taChecklist fallback for the rubric on old lessons. */
+/** A section's text for the Overview Doc. getSectionContent() already covers structured content,
+ * the dynamic `sections` map and, for the rubric, the legacy `rubric` / `taChecklist` fields. */
 function sectionDocContent(lesson: Lesson, sectionId: string): string {
-  return sectionId === "rubric" ? lesson.rubric ?? (lesson as any).taChecklist ?? "" : getSectionContent(lesson, sectionId);
+  return getSectionContent(lesson, sectionId);
 }
 
 /** Flattens one AST slide node (any layout type, see types/slideAst.ts) into plain
@@ -311,7 +313,9 @@ export async function buildQuiz(lesson: Lesson, accessToken: string, folderId?: 
   });
   const formId = form.data.formId!;
 
-  const customQuestions = lesson.quizQuestions?.filter(q => q.text.trim());
+  // Structured per-lesson questions are the source when present; otherwise the lesson's own quiz questions.
+  const structuredQuestions = lesson.structured?.quiz?.perLesson;
+  const customQuestions = (structuredQuestions?.length ? questionsToForm(structuredQuestions) : lesson.quizQuestions)?.filter(q => q.text.trim());
 
   let items: any[];
 

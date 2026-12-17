@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { AI_MODELS } from "@/lib/aiModels";
+import { StructuredLessonSchema } from "@/lib/curriculum/schema";
 
 const str = z.string().max(200_000).nullish();
 const shortStr = z.string().max(2_000).nullish();
@@ -65,6 +66,8 @@ export const lessonPatchSchema = z.object({
   presentationStatus: z.enum(["draft", "exported"]).nullish(),
   slideNotes: z.string().max(200_000).nullish(),
   sections: z.record(z.string(), z.string().max(200_000)).nullish(),
+  // Structured content is checked in full here: a save that breaks a limit is refused, not trimmed.
+  structured: StructuredLessonSchema.nullish(),
 });
 
 const exerciseTest = z.object({
@@ -220,6 +223,8 @@ const sectionDef = z.object({
 const sectionList = z.array(sectionDef).max(100);
 const sectionLabels = z.record(z.string().max(100), label);
 
+const scaffoldLevel = z.enum(["high", "medium", "low"]);
+
 const courseSettings = z
   .object({
     defaultSources: z.string().max(20_000),
@@ -230,6 +235,12 @@ const courseSettings = z
     studentLevel: z.enum(["beginner", "intermediate", "advanced", ""]),
     sections: sectionList,
     sectionLabels,
+    startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a YYYY-MM-DD date.").nullish(),
+    scaffoldBands: z.array(z.object({ fromWeek: z.number().int().min(1).max(200), level: scaffoldLevel })).max(20).nullish(),
+    fadeDefault: z.object({ full: z.number().int().min(1).max(6), brief: z.number().int().min(0).max(6) }).nullish(),
+    retryPolicy: z.string().max(2_000).nullish(),
+    learnerTerm: label.nullish(),
+    instructorTerm: label.nullish(),
   })
   .partial();
 
@@ -244,6 +255,13 @@ const courseModule = z.object({
   lessonIds: ids(),
   progressMode: progressMode.nullish(),
   solutionRevealAttempts: revealAttempts,
+  // Course map fields (MCA course layout plan): one module per instructional week by default.
+  code: z.string().max(20).nullish(),
+  outcome: z.string().max(300).nullish(),
+  phase: label.nullish(),
+  weeks: z.number().int().min(1).max(52).nullish(),
+  requiredEvidence: z.string().max(1_000).nullish(),
+  threshold: z.string().max(300).nullish(),
 });
 
 const courseFields = {
