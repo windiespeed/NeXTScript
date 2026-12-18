@@ -55,10 +55,23 @@ const OUTCOME_START = /^by the end of this module, you can/i;
  * Rules the schema can't express. They go back to the model in the repair turn; a draft that still
  * breaks one after the repair is returned with these as warnings, for the instructor to fix.
  */
-export function courseMapIssues(map: CourseMap, input: { modules?: number }): MapRuleIssue[] {
+/** How far the draft's total lesson time may stray from the requested course length. */
+export const TOTAL_HOURS_TOLERANCE = 0.15;
+
+export function courseMapIssues(map: CourseMap, input: { modules?: number; totalHours?: number }): MapRuleIssue[] {
   const issues: MapRuleIssue[] = [];
   if (input.modules && map.modules.length !== input.modules) {
     issues.push({ path: ["modules"], message: `The map has ${map.modules.length} modules; it must have exactly ${input.modules}.` });
+  }
+  if (input.totalHours) {
+    const hours = map.modules.reduce((s, m) => s + m.lessons.reduce((t, l) => t + l.minutes, 0), 0) / 60;
+    if (Math.abs(hours - input.totalHours) > input.totalHours * TOTAL_HOURS_TOLERANCE) {
+      const rounded = Math.round(hours * 10) / 10;
+      issues.push({
+        path: ["modules"],
+        message: `The lessons add up to ${rounded} hours; the course should total about ${input.totalHours} hours. ${hours > input.totalHours ? "Cut or shorten lessons" : "Add or lengthen lessons"} to get within ${Math.round(TOTAL_HOURS_TOLERANCE * 100)}%.`,
+      });
+    }
   }
   const moduleCodes = new Set<string>();
   const lessonCodes = new Set<string>();

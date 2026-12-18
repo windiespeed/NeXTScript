@@ -84,17 +84,37 @@ describe("course map rules", () => {
 
   it("puts the course details and size in the request", () => {
     const msg = buildCourseMapMessage({
-      ...input, hoursPerModule: 12, learnerTerm: "Technologist", notes: "Cover forms.",
+      ...input, totalHours: 12, learnerTerm: "Technologist", notes: "Cover forms.",
       description: "Build and publish accessible websites.", sources: "https://developer.mozilla.org",
       existingModules: [{ code: "M01", title: "Your first page" }],
     });
-    expect(msg).toContain("Size: Exactly 2 modules. About 2 lessons per module. About 12 student hours per module.");
+    expect(msg).toContain("Size: The whole course is about 12 student hours: the lessons' minutes must add up to within 15% of that. Exactly 2 modules. About 2 lessons per module.");
     expect(msg).toContain("Description: Build and publish accessible websites.");
     expect(msg).toContain("https://developer.mozilla.org");
     expect(msg).toContain("- M01 Your first page");
     expect(msg).toContain('"Technologist"');
     expect(msg).toContain("Cover forms.");
-    expect(buildCourseMapMessage({ courseTitle: "X" })).toContain("Choose the number of modules");
+    expect(buildCourseMapMessage({ courseTitle: "X" })).toContain("Choose the number of modules the subject needs");
+    expect(buildCourseMapMessage({ courseTitle: "X", totalHours: 60 })).toContain(
+      "Size: The whole course is about 60 student hours: the lessons' minutes must add up to within 15% of that. Choose the number of modules and lessons that fits that time",
+    );
+  });
+
+  it("checks the lessons add up to the course length", () => {
+    // MAP is 2 modules × 2 lessons × 180 min = 12 h
+    expect(courseMapIssues(MAP, { totalHours: 12 })).toEqual([]);
+    expect(courseMapIssues(MAP, { totalHours: 13.5 })).toEqual([]);
+    expect(courseMapIssues(MAP, { totalHours: 20 }).map(i => i.message)).toEqual([
+      "The lessons add up to 12 hours; the course should total about 20 hours. Add or lengthen lessons to get within 15%.",
+    ]);
+    expect(courseMapIssues(MAP, { totalHours: 8 })[0].message).toContain("Cut or shorten lessons");
+  });
+
+  it("asks once for a fix when the draft doesn't fit the course length", async () => {
+    const { client, calls } = fakeClient([JSON.stringify(MAP), JSON.stringify(MAP)]);
+    const result = await generateCourseMap("key", { courseTitle: "HTML & CSS", totalHours: 40 }, client);
+    expect(calls[1].messages.at(-1)!.content as string).toContain("should total about 40 hours");
+    expect(result.warnings[0]).toContain("should total about 40 hours");
   });
 });
 

@@ -65,8 +65,7 @@ export default function CourseMapPage() {
   const [dirty, setDirty] = useState(false);
 
   const [draftModules, setDraftModules] = useState<number | "">("");
-  const [draftLessons, setDraftLessons] = useState<number | "">(4);
-  const [draftHours, setDraftHours] = useState<number | "">("");
+  const [draftLessons, setDraftLessons] = useState<number | "">("");
   const [draftNotes, setDraftNotes] = useState("");
   const [drafting, setDrafting] = useState(false);
   const [draftMsg, setDraftMsg] = useState("");
@@ -170,6 +169,9 @@ export default function CourseMapPage() {
     patchModule(mi, { plannedLessons: [...(m.plannedLessons ?? []), { code: `${mi + 1}.${n}`, title: "New lesson", summary: "", minutes: 60 }] });
   }
 
+  /** Step 1's course length: weeks × study hours a week. The AI draft is sized to it and the warnings check against it. */
+  const targetHours = paceHours && targetWeeks ? paceHours * targetWeeks : 0;
+
   async function handleDraft() {
     if (dirty && !confirm("The draft replaces the map fields of matching modules on this page. Unsaved edits to those fields will be lost. Continue?")) return;
     setDrafting(true);
@@ -182,9 +184,9 @@ export default function CourseMapPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           courseId,
+          totalHours: targetHours || undefined,
           modules: draftModules || undefined,
           lessonsPerModule: draftLessons || undefined,
-          hoursPerModule: draftHours || undefined,
           notes: draftNotes.trim() || undefined,
         }),
       });
@@ -289,29 +291,54 @@ export default function CourseMapPage() {
         </p>
       </div>
 
-      {/* AI draft */}
+      {/* Step 1: course length and pace */}
       <div className="rounded-3xl p-6 space-y-4" style={card}>
-        <p className={sectionHeading}>Draft with AI</p>
+        <p className={sectionHeading}>1 · Course length and pace</p>
         <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-          Drafts every module and its lessons from the course title, description, subject, student level and sources in Course Settings, plus your notes.
-          The draft fills the fields below for you to review and edit. Modules are matched by code, so drafting again updates them instead of adding copies,
-          and a module that already has lessons keeps them.
+          How long a student should take, and the study time a week it&apos;s planned around. The AI sizes the draft to this, the timing warnings check against it,
+          and students see the pace guide.
         </p>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <Field label="Modules" hint="(blank: AI decides)">
-            <input type="number" min={1} max={60} value={draftModules} onChange={e => setDraftModules(e.target.value ? Math.max(1, Math.min(60, Number(e.target.value) || 1)) : "")} className={inputClass} style={inputStyle} />
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <Field label="Study hours a week">
+            <input type="number" min={1} max={80} placeholder="e.g. 10" value={paceHours} onChange={e => change(() => setPaceHours(e.target.value ? Math.max(1, Math.min(80, Number(e.target.value) || 1)) : ""))} className={inputClass} style={inputStyle} />
           </Field>
-          <Field label="Lessons per module" hint="(about)">
-            <input type="number" min={1} max={7} value={draftLessons} onChange={e => setDraftLessons(e.target.value ? Math.max(1, Math.min(7, Number(e.target.value) || 1)) : "")} className={inputClass} style={inputStyle} />
+          <Field label="Finish in about" hint="(weeks)">
+            <input type="number" min={1} max={260} placeholder="e.g. 12" value={targetWeeks} onChange={e => change(() => setTargetWeeks(e.target.value ? Math.max(1, Math.min(260, Number(e.target.value) || 1)) : ""))} className={inputClass} style={inputStyle} />
           </Field>
-          <Field label="Hours per module" hint="(about, optional)">
-            <input type="number" min={1} max={200} value={draftHours} onChange={e => setDraftHours(e.target.value ? Math.max(1, Math.min(200, Number(e.target.value) || 1)) : "")} className={inputClass} style={inputStyle} />
-          </Field>
+          <div className="text-xs self-end pb-1.5 space-y-0.5" style={{ color: "var(--text-secondary)" }}>
+            <p className="font-semibold" style={{ color: "var(--text-primary)" }}>
+              {targetHours ? `Course length: about ${targetHours} hours` : "Set both to give the course a length in hours."}
+            </p>
+            <p>{summary ? `The map now: ${summary.charAt(0).toLowerCase()}${summary.slice(1)}` : "The map has no lesson times yet."}</p>
+          </div>
         </div>
+        {warnings.some(x => x.module === null) && (
+          <ul className="text-[11px] list-disc pl-4" style={{ color: "var(--warning-text, #d97706)" }}>
+            {warnings.filter(x => x.module === null).map((x, i) => <li key={i}>⚠ {x.message}</li>)}
+          </ul>
+        )}
+      </div>
+
+      {/* Step 2: AI draft */}
+      <div className="rounded-3xl p-6 space-y-4" style={card}>
+        <p className={sectionHeading}>2 · Draft with AI <span className="normal-case tracking-normal font-normal" style={{ color: "var(--text-muted)" }}>(optional)</span></p>
+        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+          {targetHours ? `Drafts about ${targetHours} hours of modules and lessons (step 1)` : "Drafts modules and lessons (set a length in step 1 to size them)"} from the course title,
+          description, subject, student level and sources in Course Settings, plus your notes. The draft fills step 3 for you to review; nothing is saved until
+          Save map. Modules are matched by code, so drafting again updates them instead of adding copies, and a module that already has lessons keeps them.
+        </p>
         <Field label="Notes" hint="(optional: topics to cover, tools, final project)">
           <textarea value={draftNotes} onChange={e => setDraftNotes(e.target.value)} rows={4} className={inputClass} style={inputStyle}
             placeholder="e.g. Students build a personal portfolio site across the course. Cover semantic HTML, accessibility, Flexbox, Grid, responsive design, Git and GitHub Pages." />
         </Field>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <Field label="Modules" hint="(optional)">
+            <input type="number" min={1} max={60} placeholder="AI decides" value={draftModules} onChange={e => setDraftModules(e.target.value ? Math.max(1, Math.min(60, Number(e.target.value) || 1)) : "")} className={inputClass} style={inputStyle} />
+          </Field>
+          <Field label="Lessons per module" hint="(optional)">
+            <input type="number" min={1} max={7} placeholder="AI decides" value={draftLessons} onChange={e => setDraftLessons(e.target.value ? Math.max(1, Math.min(7, Number(e.target.value) || 1)) : "")} className={inputClass} style={inputStyle} />
+          </Field>
+        </div>
         <div className="flex items-center gap-3 flex-wrap">
           <button type="button" onClick={handleDraft} disabled={drafting || !hasKey}
             className="rounded-full px-4 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
@@ -334,44 +361,8 @@ export default function CourseMapPage() {
         )}
       </div>
 
-      {/* Course settings for the map */}
-      <div className="rounded-3xl p-6 space-y-4" style={card}>
-        <p className={sectionHeading}>Pace guide and Start Here</p>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <Field label="Study hours a week" hint="(the pace the course is planned around)">
-            <input type="number" min={1} max={80} value={paceHours} placeholder="e.g. 10"
-              onChange={e => change(() => setPaceHours(e.target.value ? Math.max(1, Math.min(80, Number(e.target.value) || 1)) : ""))}
-              className={inputClass} style={inputStyle} />
-          </Field>
-          <Field label="Finish in about" hint="(weeks, optional)">
-            <input type="number" min={1} max={260} value={targetWeeks} placeholder="e.g. 12"
-              onChange={e => change(() => setTargetWeeks(e.target.value ? Math.max(1, Math.min(260, Number(e.target.value) || 1)) : ""))}
-              className={inputClass} style={inputStyle} />
-          </Field>
-          <div className="text-xs self-end pb-1.5" style={{ color: "var(--text-secondary)" }}>
-            {summary ?? "Module time comes from its lessons' minutes. Add lessons with times to see the pace."}
-          </div>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <Field label="Prerequisites" hint="(Start Here page)">
-            <textarea value={prerequisites} maxLength={2000} rows={3} onChange={e => change(() => setPrerequisites(e.target.value))} className={inputClass} style={inputStyle} />
-          </Field>
-          <Field label="Course outcomes" hint="(Start Here page, one per line)">
-            <textarea value={courseOutcomes} rows={3} onChange={e => change(() => setCourseOutcomes(e.target.value))} className={inputClass} style={inputStyle} />
-          </Field>
-        </div>
-        {warnings.some(x => x.module === null) && (
-          <ul className="text-[11px] list-disc pl-4" style={{ color: "var(--warning-text, #d97706)" }}>
-            {warnings.filter(x => x.module === null).map((x, i) => <li key={i}>⚠ {x.message}</li>)}
-          </ul>
-        )}
-        {issues.some(x => x.module === null) && (
-          <ul className="text-[11px] list-disc pl-4" style={{ color: "var(--text-muted)" }}>
-            {issues.filter(x => x.module === null).map((x, i) => <li key={i}>{x.message}</li>)}
-          </ul>
-        )}
-      </div>
-
+      {/* Step 3: modules and lessons */}
+      <p className={sectionHeading}>3 · Modules and lessons</p>
       {/* Modules */}
       <div className="space-y-4">
         {modules.map((m, mi) => {
@@ -474,6 +465,25 @@ export default function CourseMapPage() {
           style={{ border: "1px solid var(--border)", color: "var(--text-secondary)", background: "var(--bg-card)" }}>
           + Add module
         </button>
+        {issues.some(x => x.module === null) && (
+          <ul className="text-[11px] list-disc pl-4" style={{ color: "var(--text-muted)" }}>
+            {issues.filter(x => x.module === null).map((x, i) => <li key={i}>{x.message}</li>)}
+          </ul>
+        )}
+      </div>
+
+      {/* Step 4: Start Here */}
+      <div className="rounded-3xl p-6 space-y-4" style={card}>
+        <p className={sectionHeading}>4 · Start Here</p>
+        <p className="text-xs" style={{ color: "var(--text-secondary)" }}>What students read first, with the pace guide. AI drafts fill these too.</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Prerequisites">
+            <textarea value={prerequisites} maxLength={2000} rows={3} onChange={e => change(() => setPrerequisites(e.target.value))} className={inputClass} style={inputStyle} />
+          </Field>
+          <Field label="Course outcomes" hint="(one per line)">
+            <textarea value={courseOutcomes} rows={3} onChange={e => change(() => setCourseOutcomes(e.target.value))} className={inputClass} style={inputStyle} />
+          </Field>
+        </div>
       </div>
 
       {/* Save bar */}
