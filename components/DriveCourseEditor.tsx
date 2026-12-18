@@ -693,16 +693,19 @@ export default function DriveCourseEditor({ driveId, onUnlink }: Props) {
           </div>
         </div>
         <div className="shrink-0 text-right flex flex-col items-end gap-2">
-          <Link href={`/courses/${id}/map`}
-            className="rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-80"
-            style={{ border: "1px solid var(--border)", color: "var(--text-secondary)", background: "var(--bg-card)" }}>
-            Course Map
-          </Link>
-          <Link href={`/courses/${id}/settings`}
-            className="rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-80"
-            style={{ border: "1px solid var(--border)", color: "var(--text-secondary)", background: "var(--bg-card)" }}>
-            Course Settings ⚙
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link href={`/courses/${id}/map`}
+              title="Edit the course map, or draft it with AI"
+              className="rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-80"
+              style={{ border: "1px solid var(--border)", color: "var(--text-secondary)", background: "var(--bg-card)" }}>
+              {driveModules.length > 0 ? "Course Map" : "Draft Course Map with AI ✨"}
+            </Link>
+            <Link href={`/courses/${id}/settings`}
+              className="rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-80"
+              style={{ border: "1px solid var(--border)", color: "var(--text-secondary)", background: "var(--bg-card)" }}>
+              Course Settings ⚙
+            </Link>
+          </div>
           <p className="text-xs" style={{ color: "var(--text-muted)" }}>{lessons.length} {lessons.length === 1 ? "lesson" : "lessons"}</p>
           {lessons.length > 0 && (
             <div className="w-full">
@@ -864,7 +867,6 @@ export default function DriveCourseEditor({ driveId, onUnlink }: Props) {
                     <div className="fixed inset-0 z-20" onClick={() => setMoreOpen(false)} />
                     <div className="absolute right-0 top-full mt-1 z-30 rounded-2xl overflow-hidden min-w-[180px] max-w-[calc(100vw-2rem)]" style={{ background: "var(--bg-card)", border: "1px solid var(--border)", boxShadow: "var(--shadow-float)" }} onClick={() => setMoreOpen(false)}>
                       <button onClick={handleAddModule} className="w-full text-left px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>+ Add Module Group</button>
-                      <Link href={`/courses/${id}/map`} className="block px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>Course Map (edit or draft with AI)</Link>
                       <Link href={`/courses/${id}/draft-lessons`} className="block px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>Draft lesson content with AI</Link>
                       <button onClick={openAddExisting} className="w-full text-left px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>Add Existing Lesson</button>
                       <Link href={`/quizzes/new?courseId=${id}`} className="block px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>New Quiz</Link>
