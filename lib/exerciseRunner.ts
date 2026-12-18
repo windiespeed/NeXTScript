@@ -15,6 +15,7 @@
 //   html                         the student's code as written (for checks like "uses a <label>")
 
 import type { ExerciseLanguage, ExerciseTest } from "@/types/exercise";
+import { guardHtmlScripts, guardLoops } from "@/lib/loopGuard";
 
 type Test = Pick<ExerciseTest, "id" | "description" | "code">;
 
@@ -31,7 +32,10 @@ export function canRun(language: ExerciseLanguage): boolean {
 }
 
 export function buildSrcdoc(language: ExerciseLanguage, userCode: string, tests: Test[]): string {
-  return language === "html-css" ? buildHtmlCssSrcdoc(userCode, tests) : buildJsSrcdoc(userCode, tests);
+  // Loops are guarded so a loop that never ends stops with a message instead of freezing the tab.
+  return language === "html-css"
+    ? buildHtmlCssSrcdoc(guardHtmlScripts(userCode), tests, userCode)
+    : buildJsSrcdoc(guardLoops(userCode), tests);
 }
 
 // The student's code runs as its own classic script, like a <script> on a real page, so everything it
@@ -80,13 +84,14 @@ ${studentScript}
 <\/script></body></html>`;
 }
 
-function buildHtmlCssSrcdoc(userCode: string, tests: Test[]): string {
+/** `source` is the code as the student wrote it, for the `html` helper; `userCode` is what runs. */
+function buildHtmlCssSrcdoc(userCode: string, tests: Test[], source: string): string {
   // Appended after the student's markup. Even after </html> the parser puts it in <body>, so the
   // student's doctype (and standards mode) is kept. Tests wait for "load" so stylesheets apply.
   const runner = `<script>
 (function(){
   var tests = ${scriptSafeJson(tests)};
-  var html = ${scriptSafeJson(userCode)};
+  var html = ${scriptSafeJson(source)};
   var logs = [];
   var _log = console.log.bind(console);
   console.log = function(){
