@@ -626,10 +626,14 @@ export default function LessonHubPage() {
                   </MenuItem>
                   {isStructured ? (
                     <>
+                      <MenuItem onClick={() => { setEditMenuOpen(false); router.push(`/lessons/${id}/content`); }}>
+                        Lesson content
+                        <span className="block text-[10px] font-normal" style={{ color: "var(--text-muted)" }}>Blocks, checks, lab, quiz, field by field</span>
+                      </MenuItem>
                       {draftHref && (
                         <MenuItem onClick={() => { setEditMenuOpen(false); router.push(draftHref); }}>
-                          Lesson content
-                          <span className="block text-[10px] font-normal" style={{ color: "var(--text-muted)" }}>Draft or redraft from the course map</span>
+                          Draft from course map
+                          <span className="block text-[10px] font-normal" style={{ color: "var(--text-muted)" }}>AI draft to review before saving</span>
                         </MenuItem>
                       )}
                       <MenuItem onClick={() => { setEditMenuOpen(false); router.push(`/lessons/${id}/edit`); }}>
@@ -803,7 +807,7 @@ export default function LessonHubPage() {
                   <MaterialRow
                     icon={RESOURCE_ICON.doc} iconColor="var(--accent-text)" title="Lesson Content"
                     status={parts.length ? { label: "Drafted", color: "var(--success-text)" } : { label: "Not drafted", color: "var(--text-muted)" }}
-                    hint={!draftHref ? "Add this lesson to a course first; its content is drafted from the course map."
+                    hint={!draftHref ? "Write this lesson's content, or add it to a course to draft it from the course map."
                       : parts.length ? summary || undefined
                       : "Draft this lesson's teaching blocks, lab and quiz from the course map. The guide and quiz below are made from it."}
                     action={
@@ -814,10 +818,13 @@ export default function LessonHubPage() {
                           </button>
                         )}
                         {draftHref && (
-                          <Link href={draftHref} className={parts.length ? secondaryBtn : primaryBtn} style={parts.length ? secondaryBtnStyle : primaryBtnStyle}>
+                          <Link href={draftHref} className={parts.length ? "text-xs font-semibold hover:underline" : primaryBtn} style={parts.length ? { color: "var(--accent-text)" } : primaryBtnStyle}>
                             {parts.length ? "Redraft" : "Draft from course map"}
                           </Link>
                         )}
+                        <Link href={`/lessons/${id}/content`} className={parts.length || !draftHref ? primaryBtn : secondaryBtn} style={parts.length || !draftHref ? primaryBtnStyle : secondaryBtnStyle}>
+                          {parts.length ? "Edit" : "Write it yourself"}
+                        </Link>
                       </div>
                     }
                   >
