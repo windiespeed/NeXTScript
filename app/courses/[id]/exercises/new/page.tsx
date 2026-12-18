@@ -39,7 +39,6 @@ function NewCourseExerciseForm() {
     fetch(`/api/concepts?courseId=${courseId}`).then(r => r.json()).then(data => {
       const list: Concept[] = Array.isArray(data) ? data : [];
       setConcepts(list);
-      if (list.length > 0) setConcept(list[0].slug);
     });
   }, [courseId]);
   const [difficulty, setDifficulty] = useState<ExerciseDifficulty>("beginner");
@@ -75,6 +74,7 @@ function NewCourseExerciseForm() {
 
   async function handleSave() {
     if (!title.trim()) { setError("Title is required."); return; }
+    if (!concept && !lessonId) { setError("Pick a concept, or link a lesson so the exercise uses its module."); return; }
     setSaving(true);
     setError("");
     const res = await fetch("/api/exercises", {
@@ -147,7 +147,7 @@ function NewCourseExerciseForm() {
               <label htmlFor="courses-id-exercises-new-concept" className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>Concept</label>
               <select id="courses-id-exercises-new-concept" value={concept} onChange={e => setConcept(e.target.value)}
                 className={inputClass} style={inputStyle}>
-                {concepts.length === 0 && <option value="">No concepts — add them in Course Settings first</option>}
+<option value="">{lessonId ? "From the lesson's module" : "From the lesson's module (pick a lesson)"}</option>
                 {concepts.map(c => <option key={c.id} value={c.slug}>{c.label}</option>)}
               </select>
             </div>

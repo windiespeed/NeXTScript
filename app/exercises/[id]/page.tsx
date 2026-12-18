@@ -79,6 +79,7 @@ export default function EditExercisePage() {
 
   async function handleSave() {
     if (!title.trim()) { setError("Title is required."); return; }
+    if (!concept && !lessonId) { setError("Pick a concept, or link a lesson so the exercise uses its module."); return; }
     setSaving(true);
     setError("");
     const res = await fetch(`/api/exercises/${id}`, {
@@ -140,7 +141,8 @@ export default function EditExercisePage() {
             <div>
               <label htmlFor="exercises-id-concept" className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>Concept</label>
               <select id="exercises-id-concept" value={concept} onChange={e => setConcept(e.target.value)} className={inputClass} style={inputStyle}>
-                {concepts.length === 0 && <option value={concept}>{concept}</option>}
+                {concept && !concepts.some(c => c.slug === concept) && <option value={concept}>{concept}</option>}
+                <option value="">{lessonId ? "From the lesson's module" : "From the lesson's module (pick a lesson)"}</option>
                 {concepts.map(c => <option key={c.id} value={c.slug}>{c.label}</option>)}
               </select>
             </div>

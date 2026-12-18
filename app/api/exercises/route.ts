@@ -6,6 +6,7 @@ import { canAccessCourse } from "@/lib/access";
 import type { ExerciseInput, ExerciseConcept } from "@/types/exercise";
 import { serverError } from "@/lib/apiErrors";
 import { exerciseCreateSchema, readBody } from "@/lib/validation";
+import { ensureModuleConcept } from "@/lib/moduleConceptStore";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,11 @@ export async function POST(req: Request) {
     const course = await courseStore.getById(body.courseId);
     if (!course) return NextResponse.json({ error: "Course not found." }, { status: 404 });
     if (!canAccessCourse(course, session.user.email)) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+    // No concept picked: use the concept of the lesson's module.
+    if (!body.concept && body.lessonId) {
+      body.concept = (await ensureModuleConcept(course, body.lessonId)) ?? "";
+      if (!body.concept) return NextResponse.json({ error: "This lesson isn't in a module yet. Pick a concept, or add the lesson to a module on the Course Map." }, { status: 400 });
+    }
     const exercise = await exerciseStore.create(body, session.user.email);
     return NextResponse.json(exercise, { status: 201 });
   } catch (err) {
