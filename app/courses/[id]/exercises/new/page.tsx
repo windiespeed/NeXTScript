@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
-import { useRouter, useParams } from "next/navigation";
+import { useRouter, useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import type { ExerciseDifficulty, ExerciseType, ExerciseTest } from "@/types/exercise";
+import type { ExerciseDifficulty, ExerciseLanguage, ExerciseType, ExerciseTest } from "@/types/exercise";
+import { ExerciseLinkFields, STARTER_CODE, TestHelp, TEST_PLACEHOLDER, useCourseLessons } from "@/components/ExerciseLinkFields";
 import type { Concept } from "@/types/concept";
 import { v4 as uuidv4 } from "uuid";
 
@@ -16,9 +17,18 @@ const inputStyle = { background: "var(--bg-card-hover)", color: "var(--text-prim
 const textareaClass = `${inputClass} resize-none font-mono`;
 
 export default function NewCourseExercisePage() {
+  return <Suspense><NewCourseExerciseForm /></Suspense>;
+}
+
+function NewCourseExerciseForm() {
   useSession({ required: true });
   const router = useRouter();
   const { id: courseId } = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
+  const { lessons, course } = useCourseLessons(courseId);
+  const [lessonId, setLessonId] = useState(searchParams.get("lessonId") ?? "");
+  const [language, setLanguage] = useState<ExerciseLanguage>("html-css");
+  const [starterTouched, setStarterTouched] = useState(false);
 
   const [concepts, setConcepts] = useState<Concept[]>([]);
   const [title, setTitle] = useState("");
@@ -35,7 +45,16 @@ export default function NewCourseExercisePage() {
   const [difficulty, setDifficulty] = useState<ExerciseDifficulty>("beginner");
   const [type, setType] = useState<ExerciseType>("exercise");
   const [order, setOrder] = useState(1);
-  const [starterCode, setStarterCode] = useState("function solution() {\n  // Your code here\n}");
+  const [starterCode, setStarterCode] = useState(STARTER_CODE["html-css"]);
+
+  // Default to the course's language, and keep the starter template in step until the teacher edits it.
+  function pickLanguage(l: ExerciseLanguage) {
+    setLanguage(l);
+    if (!starterTouched) setStarterCode(STARTER_CODE[l]);
+  }
+  const courseLanguage = course?.language;
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time default once the course loads
+  useEffect(() => { if (courseLanguage) pickLanguage(courseLanguage); }, [courseLanguage]); // eslint-disable-line react-hooks/exhaustive-deps
   const [solution, setSolution] = useState("");
   const [hints, setHints] = useState<string[]>([""]);
   const [tests, setTests] = useState<ExerciseTest[]>([
@@ -68,7 +87,8 @@ export default function NewCourseExercisePage() {
         difficulty,
         type,
         order,
-        language: "javascript",
+        language,
+        lessonId: lessonId || null,
         starterCode,
         solution,
         hints: hints.filter(h => h.trim()),
@@ -78,7 +98,7 @@ export default function NewCourseExercisePage() {
       }),
     });
     if (res.ok) {
-      router.push(`/courses/${courseId}/exercises`);
+      router.push(searchParams.get("lessonId") ? `/lessons/${searchParams.get("lessonId")}` : `/courses/${courseId}/exercises`);
     } else {
       const data = await res.json();
       setError(data.error || "Failed to save.");
@@ -121,6 +141,7 @@ export default function NewCourseExercisePage() {
               className={`${inputClass} resize-none`} style={inputStyle} />
           </div>
 
+          <ExerciseLinkFields language={language} onLanguage={pickLanguage} lessonId={lessonId} onLesson={setLessonId} lessons={lessons} />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div>
               <label htmlFor="courses-id-exercises-new-concept" className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>Concept</label>
@@ -160,9 +181,9 @@ export default function NewCourseExercisePage() {
       <div className={cardClass} style={cardStyle}>
         <p className={sectionLabel}>Starter Code</p>
         <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-          The code the student sees when they open the exercise. Name the main function <code className="text-[var(--accent-text)]">solution</code>.
+          The code the student sees when they open the exercise.{language === "javascript" && <> Name the main function <code className="text-[var(--accent-text)]">solution</code>.</>}
         </p>
-        <textarea aria-label="Starter code" value={starterCode} onChange={e => setStarterCode(e.target.value)}
+        <textarea aria-label="Starter code" value={starterCode} onChange={e => { setStarterCode(e.target.value); setStarterTouched(true); }}
           rows={8} className={textareaClass} style={{ ...inputStyle, fontFamily: "monospace", fontSize: "12px", lineHeight: "1.6" }} />
       </div>
 
@@ -173,9 +194,7 @@ export default function NewCourseExercisePage() {
           <button onClick={addTest} className="text-xs font-semibold transition hover:opacity-80"
             style={{ color: "var(--accent-text)" }}>+ Add Test</button>
         </div>
-        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-          Each test runs in a sandboxed iframe. Use <code className="text-[var(--accent-text)]">assert(condition, message)</code> to check results.
-        </p>
+        <TestHelp language={language} />
         <div className="space-y-4">
           {tests.map((test, i) => (
             <div key={test.id} className="rounded-2xl p-3 space-y-2" style={{ background: "var(--bg-card-hover)", border: "1px solid var(--border)" }}>
@@ -189,7 +208,7 @@ export default function NewCourseExercisePage() {
                 placeholder='Description — e.g. "solution(2, 3) returns 5"'
                 className={inputClass} style={{ background: "var(--bg-card)", color: "var(--text-primary)", border: "1px solid var(--border)" }} />
               <textarea aria-label={`Test ${i + 1} code`} value={test.code} onChange={e => updateTest(i, "code", e.target.value)}
-                rows={2} placeholder={`assert(solution(2, 3) === 5, "should return 5")`}
+                rows={2} placeholder={TEST_PLACEHOLDER[language]}
                 className={textareaClass} style={{ background: "var(--bg-card)", color: "var(--text-primary)", border: "1px solid var(--border)", fontFamily: "monospace", fontSize: "11px" }} />
             </div>
           ))}

@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
-import type { Exercise, ExerciseDifficulty, ExerciseType, ExerciseTest } from "@/types/exercise";
+import type { Exercise, ExerciseDifficulty, ExerciseLanguage, ExerciseType, ExerciseTest } from "@/types/exercise";
+import { ExerciseLinkFields, TestHelp, TEST_PLACEHOLDER, useCourseLessons } from "@/components/ExerciseLinkFields";
 import type { Concept } from "@/types/concept";
 import { v4 as uuidv4 } from "uuid";
 
@@ -33,6 +34,9 @@ export default function EditExercisePage() {
   const [solution, setSolution] = useState("");
   const [hints, setHints] = useState<string[]>([""]);
   const [tests, setTests] = useState<ExerciseTest[]>([]);
+  const [language, setLanguage] = useState<ExerciseLanguage>("javascript");
+  const [lessonId, setLessonId] = useState("");
+  const { lessons } = useCourseLessons(courseId);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -51,6 +55,8 @@ export default function EditExercisePage() {
       setHints(ex.hints.length ? ex.hints : [""]);
       setTests(ex.tests.length ? ex.tests : [{ id: uuidv4(), description: "", code: "" }]);
       setCourseId(ex.courseId);
+      setLanguage(ex.language ?? "javascript");
+      setLessonId(ex.lessonId ?? "");
       setLoading(false);
 
       if (ex.courseId) {
@@ -81,7 +87,8 @@ export default function EditExercisePage() {
       body: JSON.stringify({
         title: title.trim(),
         description: description.trim(),
-        concept, difficulty, type, order,
+        concept, difficulty, type, order, language,
+        lessonId: lessonId || null,
         starterCode, solution,
         hints: hints.filter(h => h.trim()),
         tests: tests.filter(t => t.description.trim() && t.code.trim()),
@@ -128,6 +135,7 @@ export default function EditExercisePage() {
             <textarea id="exercises-id-description-supports-markdown" value={description} onChange={e => setDescription(e.target.value)}
               rows={3} className={`${inputClass} resize-none`} style={inputStyle} />
           </div>
+          <ExerciseLinkFields language={language} onLanguage={setLanguage} lessonId={lessonId} onLesson={setLessonId} lessons={lessons} />
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div>
               <label htmlFor="exercises-id-concept" className="text-xs mb-1 block" style={{ color: "var(--text-muted)" }}>Concept</label>
@@ -172,9 +180,7 @@ export default function EditExercisePage() {
           <p className={sectionLabel}>Test Cases</p>
           <button onClick={addTest} className="text-xs font-semibold transition hover:opacity-80" style={{ color: "var(--accent-text)" }}>+ Add Test</button>
         </div>
-        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
-          Use <code className="text-[var(--accent-text)]">assert(condition, message)</code> to check results.
-        </p>
+        <TestHelp language={language} />
         <div className="space-y-4">
           {tests.map((test, i) => (
             <div key={test.id} className="rounded-2xl p-3 space-y-2" style={{ background: "var(--bg-card-hover)", border: "1px solid var(--border)" }}>
@@ -188,7 +194,7 @@ export default function EditExercisePage() {
                 placeholder='Description — e.g. "solution(2, 3) returns 5"'
                 className={inputClass} style={{ background: "var(--bg-card)", color: "var(--text-primary)", border: "1px solid var(--border)" }} />
               <textarea aria-label={`Test ${i + 1} code`} value={test.code} onChange={e => updateTest(i, "code", e.target.value)}
-                rows={2} placeholder={`assert(solution(2, 3) === 5, "should return 5")`}
+                rows={2} placeholder={TEST_PLACEHOLDER[language]}
                 className={textareaClass} style={{ background: "var(--bg-card)", color: "var(--text-primary)", border: "1px solid var(--border)", fontFamily: "monospace", fontSize: "11px" }} />
             </div>
           ))}
