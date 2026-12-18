@@ -9,6 +9,8 @@ import type { SavedProject } from "@/types/project";
 import type { Course, CourseModule } from "@/types/course";
 import Dialog from "@/components/ui/Dialog";
 import { guideFingerprint, quizFingerprint } from "@/lib/curriculum/guide";
+import { presentParts } from "@/lib/curriculum/lessonDraft";
+import LessonDraftPreview from "@/components/LessonDraftPreview";
 
 const cardClass = "rounded-3xl p-5 space-y-4";
 const cardStyle = { background: "var(--bg-card)", border: "1px solid var(--border)" };
@@ -100,6 +102,7 @@ export default function LessonHubPage() {
   const [courseLessons, setCourseLessons] = useState<Pick<Lesson, "id" | "title">[]>([]);
   const [makingOutput, setMakingOutput] = useState<"guide" | "quiz" | null>(null);
   const [outputError, setOutputError] = useState("");
+  const [showContent, setShowContent] = useState(false);
 
   useEffect(() => {
     // Moving to another lesson (Previous / Next) reuses this page, so clear per-lesson UI state.
@@ -349,6 +352,24 @@ export default function LessonHubPage() {
   const quizProjects = projects.filter(p => p.type === "form" && p.isQuiz && (p.lessonId === id || p.lessonIds?.includes(id)));
   const quizDrafts = quizProjects.filter(p => p.status === "draft");
   const quizGenerated = quizProjects.filter(p => p.status === "generated" || (!p.status && p.url));
+  // A lesson with structured content works from it: its content is drafted from the course map, and
+  // its guide and quiz are made from that content. The prose-era rows step aside.
+  const isStructured = !!lesson.structured;
+  // Quizzes made on the Quizzes page (including ones covering several lessons).
+  const quizList = () => (
+    <>
+      {[...quizDrafts, ...quizGenerated].map(q => (
+        <DocRow key={q.id} icon={RESOURCE_ICON.form} color="#ff8c4a"
+          label={q.title}
+          sublabel={`${q.status === "draft" ? "Draft · " : ""}${isMultiLesson(q) ? `Covers ${q.lessonIds!.length} lessons` : "This lesson only"}`}
+          url={q.status === "draft" ? undefined : q.url}
+          editHref={`/quizzes/${q.id}`} editLabel={q.status === "draft" && isMultiLesson(q) ? "Edit & Generate" : "Edit"}
+          onDelete={() => handleDeleteProject(q.id, q.title)}
+          onRename={newTitle => handleRenameProject(q.id, newTitle)} />
+      ))}
+    </>
+  );
+  const draftHref = lesson.courseId ? `/courses/${lesson.courseId}/draft-lessons?lesson=${id}` : undefined;
   const isMultiLesson = (p: typeof projects[0]) => Array.isArray(p.lessonIds) && p.lessonIds.length > 1;
   const typeColors = TYPE_COLORS[lesson.lessonType ?? "lesson"];
   const overviewSources = [...quizDrafts, ...quizGenerated];
@@ -603,11 +624,26 @@ export default function LessonHubPage() {
                     Lesson info
                     <span className="block text-[10px] font-normal" style={{ color: "var(--text-muted)" }}>Title, topics, due date, type</span>
                   </MenuItem>
-                  {/* Section text for quizzes and the Overview Doc; slides are edited in Notes to Slides. */}
-                  <MenuItem onClick={() => { setEditMenuOpen(false); router.push(`/lessons/${id}/edit`); }}>
-                    Lesson content
-                    <span className="block text-[10px] font-normal" style={{ color: "var(--text-muted)" }}>Section text used for quizzes + Overview Doc</span>
-                  </MenuItem>
+                  {isStructured ? (
+                    <>
+                      {draftHref && (
+                        <MenuItem onClick={() => { setEditMenuOpen(false); router.push(draftHref); }}>
+                          Lesson content
+                          <span className="block text-[10px] font-normal" style={{ color: "var(--text-muted)" }}>Draft or redraft from the course map</span>
+                        </MenuItem>
+                      )}
+                      <MenuItem onClick={() => { setEditMenuOpen(false); router.push(`/lessons/${id}/edit`); }}>
+                        Course, module & extra sections
+                        <span className="block text-[10px] font-normal" style={{ color: "var(--text-muted)" }}>Vocabulary, warm-up, best practices, journal</span>
+                      </MenuItem>
+                    </>
+                  ) : (
+                    // Section text for quizzes and the Overview Doc; slides are edited in Notes to Slides.
+                    <MenuItem onClick={() => { setEditMenuOpen(false); router.push(`/lessons/${id}/edit`); }}>
+                      Lesson content
+                      <span className="block text-[10px] font-normal" style={{ color: "var(--text-muted)" }}>Section text used for quizzes + Overview Doc</span>
+                    </MenuItem>
+                  )}
                 </div>
                 </>
               )}
@@ -753,6 +789,47 @@ export default function LessonHubPage() {
             </div>
 
             <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+              {/* Lesson content: the structured source everything else is made from */}
+              {isStructured && (() => {
+                const parts = presentParts(lesson.structured);
+                const s = lesson.structured!;
+                const summary = [
+                  s.blocks?.length ? `${s.blocks.length} teaching block${s.blocks.length === 1 ? "" : "s"}` : null,
+                  s.lab ? "lab" : null,
+                  s.quiz?.perLesson?.length ? `${s.quiz.perLesson.length} quiz question${s.quiz.perLesson.length === 1 ? "" : "s"}` : null,
+                  s.minutes ? `about ${s.minutes} min` : null,
+                ].filter(Boolean).join(" · ");
+                return (
+                  <MaterialRow
+                    icon={RESOURCE_ICON.doc} iconColor="var(--accent-text)" title="Lesson Content"
+                    status={parts.length ? { label: "Drafted", color: "var(--success-text)" } : { label: "Not drafted", color: "var(--text-muted)" }}
+                    hint={!draftHref ? "Add this lesson to a course first; its content is drafted from the course map."
+                      : parts.length ? summary || undefined
+                      : "Draft this lesson's teaching blocks, lab and quiz from the course map. The guide and quiz below are made from it."}
+                    action={
+                      <div className="flex items-center gap-3">
+                        {parts.length > 0 && (
+                          <button onClick={() => setShowContent(v => !v)} className="text-xs font-semibold hover:underline" style={{ color: "var(--accent-text)" }}>
+                            {showContent ? "Hide" : "View"}
+                          </button>
+                        )}
+                        {draftHref && (
+                          <Link href={draftHref} className={parts.length ? secondaryBtn : primaryBtn} style={parts.length ? secondaryBtnStyle : primaryBtnStyle}>
+                            {parts.length ? "Redraft" : "Draft from course map"}
+                          </Link>
+                        )}
+                      </div>
+                    }
+                  >
+                    {showContent && parts.length > 0 && (
+                      <div className="rounded-xl p-4 text-xs" style={{ border: "1px solid var(--border)" }}>
+                        <LessonDraftPreview lesson={s} />
+                      </div>
+                    )}
+                  </MaterialRow>
+                );
+              })()}
+
               {/* Slides */}
               <MaterialRow
                 icon={RESOURCE_ICON.slides} iconColor="var(--accent-purple)" title="Slides"
@@ -809,8 +886,8 @@ export default function LessonHubPage() {
                 )}
               </MaterialRow>
 
-              {/* Overview Doc */}
-              <MaterialRow
+              {/* Overview Doc (the Student Guide replaces it for structured lessons, unless one was already made) */}
+              {(!isStructured || lesson.overviewUrl) && <MaterialRow
                 icon={RESOURCE_ICON.doc} iconColor="#0cc0df" title="Overview Doc"
                 status={lesson.overviewUrl ? { label: "Generated", color: "var(--success-text)" } : { label: "Not generated", color: "var(--text-muted)" }}
                 hint={lesson.overviewUrl ? undefined : "A student-facing summary built from this lesson's decks and quizzes."}
@@ -824,7 +901,7 @@ export default function LessonHubPage() {
                     </button>
                   </div>
                 }
-              />
+              />}
 
               {/* Student guide and lesson quiz, from structured content */}
               {lesson.structured && (() => {
@@ -835,7 +912,7 @@ export default function LessonHubPage() {
                     ready: !!(s.blocks?.length || s.lab), out: lesson.generated?.guide,
                     current: guideFingerprint(lesson),
                     hint: "The self-paced guide students work from, built from this lesson's teaching blocks, checks, lab and troubleshooting.",
-                    notReady: "Add teaching blocks or a lab to this lesson first.",
+                    notReady: "Draft this lesson's content first (above).",
                     remake: "Update", note: "Updating rewrites the same Doc, so shared links keep working.",
                   },
                   {
@@ -843,7 +920,7 @@ export default function LessonHubPage() {
                     ready: !!s.quiz?.perLesson?.length, out: lesson.generated?.quiz,
                     current: quizFingerprint(lesson),
                     hint: "A Google Forms quiz from this lesson's own questions, with each option's explanation as feedback.",
-                    notReady: "Add quiz questions to this lesson first.",
+                    notReady: "Draft this lesson's content first (above); the quiz uses its questions.",
                     remake: "Make a new one", note: "Makes a new Form; the earlier one stays in Drive with its responses.",
                   },
                 ];
@@ -867,14 +944,23 @@ export default function LessonHubPage() {
                           </button>
                         </div>
                       }
-                    />
+                    >
+                      {r.kind === "quiz" && (
+                        <>
+                          {quizList()}
+                          <Link href={`/quizzes/new?lessonId=${id}`} className="inline-block text-[11px] font-semibold hover:underline" style={{ color: "var(--accent-text)" }}>
+                            + Quiz covering several lessons
+                          </Link>
+                        </>
+                      )}
+                    </MaterialRow>
                   );
                 });
               })()}
               {outputError && <p role="alert" className="text-xs py-2" style={{ color: "var(--danger-text)" }}>{outputError}</p>}
 
-              {/* Quiz */}
-              <MaterialRow
+              {/* Quiz (prose lessons; structured lessons use the Lesson Quiz row above) */}
+              {!isStructured && <MaterialRow
                 icon={RESOURCE_ICON.form} iconColor="#ff8c4a" title="Quiz"
                 status={quizStatus}
                 hint={quizProjects.length ? undefined : "Generate a Google Forms quiz from this lesson's content."}
@@ -888,16 +974,8 @@ export default function LessonHubPage() {
                   </Link>
                 }
               >
-                {[...quizDrafts, ...quizGenerated].map(q => (
-                  <DocRow key={q.id} icon={RESOURCE_ICON.form} color="#ff8c4a"
-                    label={q.title}
-                    sublabel={`${q.status === "draft" ? "Draft · " : ""}${isMultiLesson(q) ? `Covers ${q.lessonIds!.length} lessons` : "This lesson only"}`}
-                    url={q.status === "draft" ? undefined : q.url}
-                    editHref={`/quizzes/${q.id}`} editLabel={q.status === "draft" && isMultiLesson(q) ? "Edit & Generate" : "Edit"}
-                    onDelete={() => handleDeleteProject(q.id, q.title)}
-                    onRename={newTitle => handleRenameProject(q.id, newTitle)} />
-                ))}
-              </MaterialRow>
+                {quizList()}
+              </MaterialRow>}
             </div>
           </div>
 
