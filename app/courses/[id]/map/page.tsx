@@ -22,6 +22,7 @@ import {
   type CourseMapLesson,
   type MapModule,
 } from "@/lib/curriculum/courseMap";
+import { courseMapFingerprint, courseMapHtml, courseMapMarkdown, courseMapOutline } from "@/lib/curriculum/mapExport";
 
 const inputClass = "w-full rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] transition placeholder:text-[var(--text-muted)]";
 const inputStyle = { background: "var(--bg-card-hover)", color: "var(--text-primary)", border: "1px solid var(--border)" };
@@ -74,6 +75,8 @@ export default function CourseMapPage() {
   const [draftWarnings, setDraftWarnings] = useState<string[]>([]);
 
   const [saving, setSaving] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [saveMsg, setSaveMsg] = useState("");
   const [saveError, setSaveError] = useState("");
 
@@ -272,6 +275,49 @@ export default function CourseMapPage() {
     }
   }
 
+  // Exports are built from the saved map, so they match what students see.
+  const savedOutline = course ? courseMapOutline(course, lessons) : null;
+  const mapDoc = course?.generated?.courseMap;
+  const docStale = !!mapDoc && !!savedOutline && mapDoc.fingerprint !== courseMapFingerprint(savedOutline);
+  const canExport = !!savedOutline && savedOutline.modules.length > 0 && !dirty;
+  const fileBase = (course?.title || "course").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").toLowerCase() || "course";
+
+  async function handleDoc() {
+    setExporting(true);
+    setExportError("");
+    try {
+      const res = await fetch(`/api/courses/${courseId}/map-doc`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Couldn't make the Doc.");
+      setCourse(prev => (prev ? { ...prev, generated: { ...prev.generated, courseMap: data.courseMap } } : prev));
+      window.open(data.courseMap.url, "_blank", "noopener");
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : "Couldn't make the Doc.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  function handleMarkdown() {
+    if (!savedOutline) return;
+    const url = URL.createObjectURL(new Blob([courseMapMarkdown(savedOutline)], { type: "text/markdown" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${fileBase}-course-map.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function handlePrint() {
+    if (!savedOutline) return;
+    const w = window.open("", "_blank");
+    if (!w) return;
+    w.document.write(courseMapHtml(savedOutline).replace("</head>", "<style>body{font-family:system-ui,sans-serif;max-width:46rem;margin:2rem auto;line-height:1.45}</style></head>"));
+    w.document.close();
+    w.focus();
+    w.print();
+  }
+
   if (loading) return <div className="py-20 text-center text-sm" style={{ color: "var(--accent-text)" }}>Loading…</div>;
   if (loadError || !course) return <div className="py-20 text-center text-sm" style={{ color: "var(--danger-text)" }}>{loadError || "Course not found."}</div>;
 
@@ -293,6 +339,28 @@ export default function CourseMapPage() {
           proves it, and a pass rule. Students see all of this, with the pace guide, on the student view.
           {modules.length > 0 && ` ${modules.length} modules${summary ? `. ${summary}` : "."}`}
         </p>
+        <div className="flex items-center gap-2 flex-wrap mt-3">
+          <span className="text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>Export outline:</span>
+          <button type="button" onClick={handleDoc} disabled={!canExport || exporting} className={smallButton}
+            style={{ border: "1px solid var(--border)", color: "var(--accent-text)" }}>
+            {exporting ? "Working…" : mapDoc ? (docStale ? "Update Google Doc" : "Google Doc (up to date)") : "Google Doc"}
+          </button>
+          {mapDoc && (
+            <a href={mapDoc.url} target="_blank" rel="noopener noreferrer" className="text-[10px] font-semibold hover:underline" style={{ color: "var(--accent-text)" }}>Open Doc ↗</a>
+          )}
+          <button type="button" onClick={handleMarkdown} disabled={!canExport} className={smallButton} style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}>Markdown</button>
+          <button type="button" onClick={handlePrint} disabled={!canExport} className={smallButton} style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}>Print / PDF</button>
+          <span className="text-[10px]" style={{ color: docStale ? "#ff8c4a" : "var(--text-muted)" }}>
+            {dirty
+              ? "Save the map first: exports use the saved map."
+              : docStale
+                ? "The map changed after the Doc was made. Updating rewrites the same Doc, so shared links keep working."
+                : mapDoc
+                  ? "Updating rewrites the same Doc, so shared links keep working."
+                  : "The Doc goes in the course's Drive folder."}
+          </span>
+        </div>
+        {exportError && <p role="alert" className="text-xs mt-1" style={{ color: "var(--danger-text)" }}>{exportError}</p>}
       </div>
 
       {/* Step 1: course length and pace */}

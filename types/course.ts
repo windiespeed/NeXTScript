@@ -1,6 +1,7 @@
 import type { ProgressMode } from "./class";
 import type { ExerciseConcept } from "./exercise";
 import type { SectionDef } from "./section";
+import type { GeneratedOutput } from "./lesson";
 
 /** How much a lesson's materials give away: full steps, brief guidance, or the goal and checklist only. */
 export type ScaffoldLevel = "high" | "medium" | "low";
@@ -114,7 +115,12 @@ export interface Course {
   driveFolderUrl?: string;
   driveFolderShared?: boolean; // true once the folder has been explicitly (re-)shared with all course members
   resources?: CourseResource[];
-  modules?: CourseModule[];  // ordered list of modules grouping lessons within this course
+  modules?: CourseModule[];
+  /** Files made from the course, each with the fingerprint of what it was built from. Server-written only. */
+  generated?: {
+    /** The course map outline Doc (lib/curriculum/mapExport.ts). */
+    courseMap?: GeneratedOutput;
+  };  // ordered list of modules grouping lessons within this course
   moduleId?: string;         // legacy: linked NeXTBox class id (removed after migration)
   // NeXTBox classroom fields (migrated from classes collection)
   joinCode?: string;
