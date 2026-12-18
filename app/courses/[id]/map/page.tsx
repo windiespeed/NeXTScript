@@ -435,6 +435,9 @@ export default function CourseMapPage() {
                     {l.structured?.code && <span className="font-mono text-[10px]" style={{ color: "var(--text-muted)" }}>{l.structured.code}</span>}
                     <Link href={`/lessons/${l.id}`} className="hover:underline">{l.title}</Link>
                     {l.structured?.minutes && <span className="text-[10px]" style={{ color: "var(--text-muted)" }}>{l.structured.minutes} min</span>}
+                    <Link href={`/courses/${courseId}/draft-lessons?lesson=${l.id}`} className="text-[10px] hover:underline" style={{ color: "var(--accent-text)" }}>
+                      {l.structured?.objectives?.length ? "Redraft content" : "Draft content"}
+                    </Link>
                   </div>
                 ))}
                 {(m.plannedLessons ?? []).map((p, li) => (
@@ -447,6 +450,11 @@ export default function CourseMapPage() {
                   </div>
                 ))}
                 <button type="button" onClick={() => addPlanned(mi)} className={smallButton} style={{ border: "1px solid var(--border)", color: "var(--text-secondary)" }}>+ Plan a lesson</button>
+                {existing.length > 0 && (
+                  <Link href={`/courses/${courseId}/draft-lessons?module=${m.id}`} className={`${smallButton} ml-1 inline-block`} style={{ border: "1px solid var(--border)", color: "var(--accent-text)" }}>
+                    Draft this module&apos;s lessons
+                  </Link>
+                )}
               </div>
 
               {moduleWarnings.length > 0 && (
