@@ -7,6 +7,8 @@ export interface Concept {
   label: string;
   description: string;
   order: number;
+  /** Set on the concept made for a course module (lib/moduleConcept.ts); its label and order follow the module. */
+  moduleId?: string;
   createdAt: string;
   updatedAt: string;
 }

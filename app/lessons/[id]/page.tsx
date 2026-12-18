@@ -1,5 +1,6 @@
 "use client";
 
+import LessonExercises from "@/components/LessonExercises";
 import { useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -965,6 +966,7 @@ export default function LessonHubPage() {
                 });
               })()}
               {outputError && <p role="alert" className="text-xs py-2" style={{ color: "var(--danger-text)" }}>{outputError}</p>}
+              {lesson.courseId && <LessonExercises courseId={lesson.courseId} lessonId={id} rubric={lesson.structured?.lab?.rubric} />}
 
               {/* Quiz (prose lessons; structured lessons use the Lesson Quiz row above) */}
               {!isStructured && <MaterialRow

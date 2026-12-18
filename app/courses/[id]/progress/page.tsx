@@ -6,6 +6,8 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import type { Exercise } from "@/types/exercise";
 import type { Course } from "@/types/course";
+import type { RubricCriterion } from "@/lib/curriculum/schema";
+import { evidenceColumns, evidenceGrid } from "@/lib/curriculum/nextboxEvidence";
 
 interface ProgressRecord {
   studentId: string;
@@ -17,6 +19,7 @@ interface DashboardData {
   course: Course;
   exercises: Exercise[];
   progress: ProgressRecord[];
+  lessons?: { id: string; title: string; structured?: { code?: string; lab?: { rubric?: RubricCriterion[] } } }[];
 }
 
 function StatusCell({ status }: { status: "completed" | "in_progress" | "not_started" }) {
@@ -185,6 +188,60 @@ export default function CourseProgressPage() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {studentIds.length > 0 && <LabEvidence data={data} studentIds={studentIds} />}
+    </div>
+  );
+}
+
+/** Lab rubric criteria checked by NeXTBox (checker "nextbox" or "nextbox:<exerciseId>"), per student. */
+function LabEvidence({ data, studentIds }: { data: DashboardData; studentIds: string[] }) {
+  const columns = evidenceColumns(data.lessons ?? [], data.exercises);
+  const grid = evidenceGrid(columns, studentIds, data.progress);
+  return (
+    <div className="rounded-3xl overflow-hidden" style={{ background: "var(--bg-card)", border: "1px solid var(--border)" }}>
+      <div className="px-4 py-3 space-y-1" style={{ borderBottom: "1px solid var(--border)" }}>
+        <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "var(--accent-text)" }}>Lab evidence from NeXTBox</p>
+        <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+          A lab rubric criterion counts NeXTBox when it is checked <b>auto</b> with the checker <code>nextbox</code> (every exercise linked to
+          the lesson) or <code>nextbox:&lt;exercise id&gt;</code> (one exercise). It is met when the student completes them all.
+        </p>
+      </div>
+      {columns.length === 0 ? (
+        <p className="px-4 py-4 text-xs" style={{ color: "var(--text-muted)" }}>No lab criteria use NeXTBox yet.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs border-collapse">
+            <thead>
+              <tr style={{ borderBottom: "1px solid var(--border)" }}>
+                <th className="text-left px-4 py-3 font-semibold sticky left-0 z-10 min-w-[180px]" style={{ background: "var(--bg-card)", color: "var(--text-muted)" }}>Student</th>
+                {columns.map((c, i) => (
+                  <th key={i} className="px-2 py-3 font-semibold text-center border-l min-w-[120px] align-top" style={{ borderColor: "var(--border)" }}>
+                    <Link href={`/lessons/${c.lessonId}`} className="block hover:underline" style={{ color: "var(--accent-text)" }}>{c.label}</Link>
+                    <span className="block font-normal" style={{ color: "var(--text-secondary)" }}>{c.criterionText}</span>
+                    {c.problem && <span className="block font-normal" style={{ color: "#ff8c4a" }}>{c.problem}</span>}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {studentIds.map((studentId, si) => (
+                <tr key={studentId} style={{ borderBottom: si < studentIds.length - 1 ? "1px solid var(--border)" : "none" }}>
+                  <td className="px-4 py-3 sticky left-0 z-10 font-medium" style={{ background: "var(--bg-card)", color: "var(--text-secondary)" }}>
+                    <span className="block max-w-[160px] truncate" title={studentId}>{studentId}</span>
+                  </td>
+                  {grid[studentId].map((status, i) => (
+                    <td key={i} className="py-2 px-1 text-center border-l" style={{ borderColor: "var(--border)" }}
+                      title={status === "met" ? "Met" : status === "in_progress" ? "Not yet: started" : "Not yet"}>
+                      <StatusCell status={status === "met" ? "completed" : status} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>
