@@ -23,6 +23,9 @@ const NAV = [
   { label: "Resources", href: "/resources", icon: icon(<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>) },
 ];
 
+/** Where students practise exercises. Set NEXT_PUBLIC_NEXTBOX_URL in production; local dev runs NeXTBox on port 3001. */
+const NEXTBOX_URL = process.env.NEXT_PUBLIC_NEXTBOX_URL || (process.env.NODE_ENV === "development" ? "http://localhost:3001" : "");
+const externalIcon = <svg aria-hidden="true" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>;
 const nextboxIcon = icon(<><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="M9 8l3 3-3 3"/><path d="M15 14h-3"/></>);
 
 export default function TopMenu() {
@@ -114,10 +117,18 @@ export default function TopMenu() {
             );
           })}
         </div>
-        <span aria-disabled="true" className="flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium cursor-default" style={{ color: "var(--text-secondary)", border: "1px dashed var(--border)" }}>
-          <span style={{ color: "var(--text-muted)" }}>{nextboxIcon}</span> NeXTBox
-          <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: "var(--bg-card-hover)", color: "var(--text-secondary)" }}>Coming soon</span>
-        </span>
+        {NEXTBOX_URL ? (
+          <a href={NEXTBOX_URL} target="_blank" rel="noopener noreferrer" title="Open NeXTBox, where students practise exercises (new tab)"
+            className="flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition hover:bg-[var(--bg-card-hover)]" style={{ color: "var(--text-secondary)", border: "1px solid var(--border)" }}>
+            <span style={{ color: "var(--text-muted)" }}>{nextboxIcon}</span> NeXTBox
+            <span style={{ color: "var(--text-muted)" }}>{externalIcon}</span>
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        ) : (
+          <span aria-disabled="true" title="Set NEXT_PUBLIC_NEXTBOX_URL to link NeXTBox" className="flex items-center gap-2 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium cursor-default" style={{ color: "var(--text-muted)", border: "1px dashed var(--border)" }}>
+            <span>{nextboxIcon}</span> NeXTBox
+          </span>
+        )}
       </div>
     </nav>
 
@@ -136,11 +147,20 @@ export default function TopMenu() {
             );
           })}
         </div>
-        <div aria-disabled="true" className="flex items-center gap-2 px-3.5 pt-3 pb-1 text-sm font-medium" style={{ color: "var(--text-secondary)", borderTop: "1px solid var(--border)" }}>
-          <span style={{ color: "var(--text-muted)" }}>{nextboxIcon}</span>
-          <span className="flex-1">NeXTBox</span>
-          <span className="whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: "var(--bg-card-hover)", color: "var(--text-secondary)" }}>Coming soon</span>
-        </div>
+        {NEXTBOX_URL ? (
+          <a href={NEXTBOX_URL} target="_blank" rel="noopener noreferrer" onClick={close}
+            className="flex items-center gap-2 px-3.5 pt-3 pb-1 text-sm font-medium hover:underline" style={{ color: "var(--text-secondary)", borderTop: "1px solid var(--border)" }}>
+            <span style={{ color: "var(--text-muted)" }}>{nextboxIcon}</span>
+            <span className="flex-1">NeXTBox</span>
+            <span style={{ color: "var(--text-muted)" }}>{externalIcon}</span>
+            <span className="sr-only">(opens in a new tab)</span>
+          </a>
+        ) : (
+          <div aria-disabled="true" className="flex items-center gap-2 px-3.5 pt-3 pb-1 text-sm font-medium" style={{ color: "var(--text-muted)", borderTop: "1px solid var(--border)" }}>
+            <span>{nextboxIcon}</span>
+            <span className="flex-1">NeXTBox</span>
+          </div>
+        )}
       </nav>
     </Dialog>
     </>
