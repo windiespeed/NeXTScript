@@ -1283,7 +1283,7 @@ function IngestPageInner() {
                     {SPINNER}
                     Creating deck…
                   </span>
-                ) : (courseTemplateUrl && useCourseTemplate) || (!templateOn && theme.plain) ? "Export to Google Slides" : "Export to PowerPoint"}
+                ) : "Export to Google Slides"}
               </button>
               <button
                 onClick={handleSaveDraftAndClear}
