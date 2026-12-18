@@ -12,7 +12,7 @@ import { describeIssues, extractJson } from "@/lib/deck/generate";
 import { DEFAULT_MODEL, getAiModel, type ClaudeModelId } from "@/lib/aiModels";
 import { describeProgram, type ProgramContext } from "@/lib/programContext";
 import { STUDENT_LEVEL_GUIDANCE, type StudentLevel } from "@/lib/studentLevel";
-import { CourseMapSchema, courseMapIssues, type CourseMap } from "./courseMap";
+import { CourseMapSchema, TOTAL_HOURS_TOLERANCE, courseMapIssues, type CourseMap } from "./courseMap";
 
 export interface CourseMapInput {
   courseTitle: string;
@@ -26,12 +26,12 @@ export interface CourseMapInput {
   sources?: string;
   /** Modules the course already has, so the draft can keep their codes and topics. */
   existingModules?: { code?: string; title: string }[];
-  /** Exact number of modules. Absent = the model picks what the subject needs. */
+  /** Total student hours for the whole course. The model sizes modules and lessons to fit it. */
+  totalHours?: number;
+  /** Optional override: exact number of modules. Absent = sized from the total hours. */
   modules?: number;
-  /** Typical lessons per module, as guidance. */
+  /** Optional override: typical lessons per module. Absent = the model decides. */
   lessonsPerModule?: number;
-  /** Typical student hours per module, as guidance. */
-  hoursPerModule?: number;
   /** What the course calls its students, e.g. "Technologist". */
   learnerTerm?: string;
   /** The instructor's own goals, required topics, source material or constraints. */
@@ -74,13 +74,17 @@ export function buildCourseMapMessage(input: CourseMapInput): string {
   return parts.filter(Boolean).join("\n\n");
 }
 
-function describeSize(input: Pick<CourseMapInput, "modules" | "lessonsPerModule" | "hoursPerModule">): string {
+function describeSize(input: Pick<CourseMapInput, "totalHours" | "modules" | "lessonsPerModule">): string {
+  const total = input.totalHours
+    ? `The whole course is about ${input.totalHours} student hours: the lessons' minutes must add up to within ${Math.round(TOTAL_HOURS_TOLERANCE * 100)}% of that.`
+    : null;
   const modules = input.modules
     ? `Exactly ${input.modules} ${input.modules === 1 ? "module" : "modules"}.`
-    : "Choose the number of modules the subject needs at this level.";
-  const lessons = input.lessonsPerModule ? ` About ${input.lessonsPerModule} lessons per module.` : "";
-  const hours = input.hoursPerModule ? ` About ${input.hoursPerModule} student hours per module.` : "";
-  return `Size: ${modules}${lessons}${hours}`;
+    : input.totalHours
+      ? "Choose the number of modules and lessons that fits that time and the subject at this level, with modules of similar size."
+      : "Choose the number of modules the subject needs at this level.";
+  const lessons = input.lessonsPerModule ? `About ${input.lessonsPerModule} lessons per module.` : null;
+  return `Size: ${[total, modules, lessons].filter(Boolean).join(" ")}`;
 }
 
 export interface GenerateCourseMapResult {
