@@ -159,10 +159,18 @@ export default function EditLessonContentPage() {
             ← Back to Lesson
           </button>
           <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>Edit Lesson Content</h1>
-          <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-            These sections feed AI quiz drafts and the Overview Doc. Build slides in{" "}
-            <Link href={`/ingest?lessonId=${id}`} className="font-semibold hover:underline" style={{ color: "var(--accent-text)" }}>Notes to Slides</Link>.
-          </p>
+          {lesson.structured ? (
+            <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
+              This lesson&apos;s teaching blocks, lab and quiz are drafted from the course map
+              {lesson.courseId && <>{" "}(<Link href={`/courses/${lesson.courseId}/draft-lessons?lesson=${id}`} className="font-semibold hover:underline" style={{ color: "var(--accent-text)" }}>draft or redraft them</Link>)</>}.
+              Sections made from that content are shown here read-only. The rest are extras you can write.
+            </p>
+          ) : (
+            <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
+              These sections feed AI quiz drafts and the Overview Doc. Build slides in{" "}
+              <Link href={`/ingest?lessonId=${id}`} className="font-semibold hover:underline" style={{ color: "var(--accent-text)" }}>Notes to Slides</Link>.
+            </p>
+          )}
         </div>
       </div>
 
