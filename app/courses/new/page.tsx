@@ -9,6 +9,7 @@ import { resolveSections } from "@/lib/sections";
 import SectionsEditor from "@/components/SectionsEditor";
 import { clearDraft } from "@/lib/draftStorage";
 import { useDraftAutosave, useDraftRestore } from "@/hooks/useDraftAutosave";
+import { useDiscardDraftOnLeave } from "@/hooks/useDiscardDraftOnLeave";
 
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const TERM_YEARS: number[] = Array.from({ length: 21 }, (_, i) => 2040 - i);
@@ -54,6 +55,10 @@ export default function NewCoursePage() {
   useDraftAutosave<NewCourseDraft>(draftKey, {
     title, description, gradeLevel, termMonth, termYear, semester, settings,
   });
+  const isDirty = !!(title.trim() || description.trim() || gradeLevel.trim() || termMonth || termYear || semester.trim())
+    || JSON.stringify(settings) !== JSON.stringify(DEFAULT_COURSE_SETTINGS);
+  // Leaving the page (Cancel, Back, or any nav link) discards the draft; links and Back ask first.
+  const confirmLeave = useDiscardDraftOnLeave(draftKey, isDirty && !saving);
 
   function patchSettings(patch: Partial<CourseSettings>) {
     setSettings((prev) => ({ ...prev, ...patch }));
@@ -85,7 +90,7 @@ export default function NewCoursePage() {
   return (
     <div>
       <div className="mb-6">
-        <button onClick={() => router.push("/courses")} className="text-sm text-[var(--accent-text)] hover:underline mb-3 block">
+        <button onClick={() => { if (confirmLeave()) router.push("/courses"); }} className="text-sm text-[var(--accent-text)] hover:underline mb-3 block">
           ← Back to Courses
         </button>
         <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>New Course</h1>
