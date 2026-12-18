@@ -865,6 +865,7 @@ export default function DriveCourseEditor({ driveId, onUnlink }: Props) {
                     <div className="absolute right-0 top-full mt-1 z-30 rounded-2xl overflow-hidden min-w-[180px] max-w-[calc(100vw-2rem)]" style={{ background: "var(--bg-card)", border: "1px solid var(--border)", boxShadow: "var(--shadow-float)" }} onClick={() => setMoreOpen(false)}>
                       <button onClick={handleAddModule} className="w-full text-left px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>+ Add Module Group</button>
                       <Link href={`/courses/${id}/map`} className="block px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>Course Map (edit or draft with AI)</Link>
+                      <Link href={`/courses/${id}/draft-lessons`} className="block px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>Draft lesson content with AI</Link>
                       <button onClick={openAddExisting} className="w-full text-left px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>Add Existing Lesson</button>
                       <Link href={`/quizzes/new?courseId=${id}`} className="block px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>New Quiz</Link>
                       {lessons.length > 0 && (
