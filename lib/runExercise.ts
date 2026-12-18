@@ -18,7 +18,7 @@ export function runExercise(
   language: ExerciseLanguage,
   code: string,
   tests: { id: string; description: string; code: string }[],
-  timeoutMs = 5000,
+  timeoutMs = 8000,
 ): Promise<RunOutcome> {
   if (!canRun(language)) return Promise.resolve({ passed: [], failed: [], error: "NeXTBox can't run this language yet." });
   return new Promise(resolve => {
