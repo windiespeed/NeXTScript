@@ -9,6 +9,7 @@ import type { SavedProject } from "@/types/project";
 import type { Course, CourseModule } from "@/types/course";
 import Dialog from "@/components/ui/Dialog";
 import { guideFingerprint, quizFingerprint } from "@/lib/curriculum/guide";
+import { lessonToAst } from "@/lib/curriculum/deck";
 import { presentParts } from "@/lib/curriculum/lessonDraft";
 import LessonDraftPreview from "@/components/LessonDraftPreview";
 
@@ -100,7 +101,7 @@ export default function LessonHubPage() {
 
   // The course's lessons, for Previous / Next navigation.
   const [courseLessons, setCourseLessons] = useState<Pick<Lesson, "id" | "title">[]>([]);
-  const [makingOutput, setMakingOutput] = useState<"guide" | "quiz" | null>(null);
+  const [makingOutput, setMakingOutput] = useState<"guide" | "quiz" | "deck" | null>(null);
   const [outputError, setOutputError] = useState("");
   const [showContent, setShowContent] = useState(false);
 
@@ -401,6 +402,28 @@ export default function LessonHubPage() {
 
   // Student guide and lesson quiz, made from the lesson's structured content.
 
+  /** Makes a draft deck from the lesson's teaching blocks and opens it in Notes to Slides to review and export. */
+  async function handleMakeDeck() {
+    if (!lesson) return;
+    const ast = lessonToAst(lesson, { courseTitle: course?.title });
+    if (!ast) return;
+    setMakingOutput("deck");
+    setOutputError("");
+    try {
+      const res = await fetch(`/api/lessons/${id}/decks`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ast }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Couldn't make the deck.");
+      router.push(`/ingest?lessonId=${id}&deckId=${data.id}`);
+    } catch (err) {
+      setOutputError(err instanceof Error ? err.message : "Couldn't make the deck.");
+      setMakingOutput(null);
+    }
+  }
+
   async function handleMakeOutput(kind: "guide" | "quiz") {
     setMakingOutput(kind);
     setOutputError("");
@@ -443,6 +466,7 @@ export default function LessonHubPage() {
   const statusBadge = STATUS_BADGE[lesson.status] ?? STATUS_BADGE.draft;
   const canPublish = !!lesson.courseId && !!course?.googleClassroomId;
   const hasSlides = decks.length > 0;
+  const hasBlocks = !!lesson.structured?.blocks?.length;
   const slidesStatus = decks.length > 1
     ? { label: `${decks.length} decks`, color: exportedDecks.length ? "var(--success-text)" : "var(--warning-text)" }
     : exportedDecks.length ? { label: "Exported", color: "var(--success-text)" }
@@ -841,12 +865,25 @@ export default function LessonHubPage() {
               <MaterialRow
                 icon={RESOURCE_ICON.slides} iconColor="var(--accent-purple)" title="Slides"
                 status={slidesStatus}
-                hint={hasSlides ? undefined : "Build this lesson's deck in Notes to Slides. Exports use the course template."}
+                hint={hasSlides ? undefined
+                  : hasBlocks ? "Make a deck from this lesson's teaching blocks, then review and export it in Notes to Slides."
+                  : "Build this lesson's deck in Notes to Slides. Exports use the course template."}
                 action={
                   // With decks, the row's button makes another; each deck below has its own Edit.
-                  <Link href={`/ingest?lessonId=${id}`} className={hasSlides ? secondaryBtn : primaryBtn} style={hasSlides ? secondaryBtnStyle : primaryBtnStyle}>
-                    {hasSlides ? "+ New Deck" : "Create Slides"}
-                  </Link>
+                  // A lesson with teaching blocks makes its deck from them; Notes to Slides stays available.
+                  hasBlocks ? (
+                    <div className="flex items-center gap-3">
+                      <Link href={`/ingest?lessonId=${id}`} className="text-xs font-semibold hover:underline" style={{ color: "var(--accent-text)" }}>From notes</Link>
+                      <button onClick={handleMakeDeck} disabled={makingOutput !== null}
+                        className={hasSlides ? secondaryBtn : primaryBtn} style={hasSlides ? secondaryBtnStyle : primaryBtnStyle}>
+                        {makingOutput === "deck" ? "Working…" : hasSlides ? "+ Deck from content" : "Make from lesson content"}
+                      </button>
+                    </div>
+                  ) : (
+                    <Link href={`/ingest?lessonId=${id}`} className={hasSlides ? secondaryBtn : primaryBtn} style={hasSlides ? secondaryBtnStyle : primaryBtnStyle}>
+                      {hasSlides ? "+ New Deck" : "Create Slides"}
+                    </Link>
+                  )
                 }
               >
                 {decks.map(d => {
