@@ -27,7 +27,6 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import Dialog from "@/components/ui/Dialog";
 import CourseQuizzes from "@/components/CourseQuizzes";
-import CourseMapPanel from "@/components/CourseMapPanel";
 
 const inputClass = "w-full rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] transition placeholder:text-[var(--text-muted)]";
 const inputStyle = { background: "var(--bg-card-hover)", color: "var(--text-primary)", border: "1px solid var(--border)" };
@@ -165,7 +164,6 @@ export default function DriveCourseEditor({ driveId, onUnlink }: Props) {
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
   const [overContainerId, setOverContainerId] = useState<string | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [courseMapOpen, setCourseMapOpen] = useState(false);
   const [joinCodeCopied, setJoinCodeCopied] = useState(false);
   const [nextboxPanelId, setNextboxPanelId] = useState<string | null>(null);
   const [publishMenuId, setPublishMenuId] = useState<string | null>(null);
@@ -695,6 +693,11 @@ export default function DriveCourseEditor({ driveId, onUnlink }: Props) {
           </div>
         </div>
         <div className="shrink-0 text-right flex flex-col items-end gap-2">
+          <Link href={`/courses/${id}/map`}
+            className="rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-80"
+            style={{ border: "1px solid var(--border)", color: "var(--text-secondary)", background: "var(--bg-card)" }}>
+            Course Map
+          </Link>
           <Link href={`/courses/${id}/settings`}
             className="rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-80"
             style={{ border: "1px solid var(--border)", color: "var(--text-secondary)", background: "var(--bg-card)" }}>
@@ -861,7 +864,7 @@ export default function DriveCourseEditor({ driveId, onUnlink }: Props) {
                     <div className="fixed inset-0 z-20" onClick={() => setMoreOpen(false)} />
                     <div className="absolute right-0 top-full mt-1 z-30 rounded-2xl overflow-hidden min-w-[180px] max-w-[calc(100vw-2rem)]" style={{ background: "var(--bg-card)", border: "1px solid var(--border)", boxShadow: "var(--shadow-float)" }} onClick={() => setMoreOpen(false)}>
                       <button onClick={handleAddModule} className="w-full text-left px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>+ Add Module Group</button>
-                      <button onClick={() => setCourseMapOpen(true)} className="w-full text-left px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>Draft Course Map with AI</button>
+                      <Link href={`/courses/${id}/map`} className="block px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>Course Map (edit or draft with AI)</Link>
                       <button onClick={openAddExisting} className="w-full text-left px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>Add Existing Lesson</button>
                       <Link href={`/quizzes/new?courseId=${id}`} className="block px-4 py-2.5 text-xs hover:bg-[var(--bg-card-hover)] transition" style={{ color: "var(--text-primary)" }}>New Quiz</Link>
                       {lessons.length > 0 && (
@@ -1492,19 +1495,6 @@ export default function DriveCourseEditor({ driveId, onUnlink }: Props) {
 
       {/* Quizzes — the only place course-wide, module and standalone quizzes are listed */}
       <CourseQuizzes courseId={id} lessons={lessons} modules={driveModules} />
-      {courseMapOpen && course && (
-        <CourseMapPanel
-          course={course}
-          onClose={() => setCourseMapOpen(false)}
-          onApplied={async updated => {
-            setCourse(updated);
-            setDriveModules(Array.isArray(updated.modules) ? updated.modules : []);
-            const lessonData = await fetch(`/api/lessons?courseId=${id}`).then(r => r.json());
-            setLessons(Array.isArray(lessonData) ? lessonData : []);
-            setCourseMapOpen(false);
-          }}
-        />
-      )}
 
       {/* Add Existing Lesson Modal */}
       {addExistingOpen && (

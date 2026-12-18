@@ -185,7 +185,7 @@ export const LabSchema = z.object({
   /** Practice post: what the student needs before starting. */
   materials: z.array(text(160)).max(8).optional(),
   tasks: z.array(LabTaskSchema).min(1).max(12),
-  /** Checkable by the student without asking anyone. Also the week's due checklist. */
+  /** Checkable by the student without asking anyone. Also the module's due checklist. */
   doneWhen: z.array(text(160)).min(1).max(8),
   /** Practice post: a description or link showing what a finished deliverable looks like. */
   sample: text(400).optional(),
@@ -236,7 +236,7 @@ export const InstructorNotesSchema = z.object({
 export const StructuredLessonSchema = z.object({
   /** The original lesson identifier shown to students, e.g. "2.3". A label only; order comes from the course. */
   code: text(20).optional(),
-  /** Estimated time for the whole lesson. Summed into the week's hours. */
+  /** Estimated time for the whole lesson. Summed into the module's hours. */
   minutes: z.number().int().min(5).max(600).optional(),
   prerequisites: text(240).optional(),
   objectives: z.array(ObjectiveSchema).max(6).optional(),

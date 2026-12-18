@@ -2,8 +2,8 @@ import type { ProgressMode } from "./class";
 import type { ExerciseConcept } from "./exercise";
 import type { SectionDef } from "./section";
 
+/** How much a lesson's materials give away: full steps, brief guidance, or the goal and checklist only. */
 export type ScaffoldLevel = "high" | "medium" | "low";
-export interface ScaffoldBand { fromWeek: number; level: ScaffoldLevel }
 
 export interface CourseSettings {
   defaultSources: string;         // URLs pre-filled in lesson Sources field (one per line)
@@ -19,15 +19,12 @@ export interface CourseSettings {
   // Also doubles as Notes to Slides' required-topics list (every active section's label
   // becomes a mandatory slide topic) — there is no separate required-topics field.
   sections?: SectionDef[];
-  /** First day of the course, YYYY-MM-DD. Week dates on the course map count from here. */
-  startDate?: string;
-  /**
-   * How much a lesson's materials give away, by week: each band runs from its `fromWeek` until the
-   * next band starts. Absent or empty = "high" throughout. A short course can use a single band.
-   */
-  scaffoldBands?: ScaffoldBand[];
   /** Skill fade within this course: uses at full detail, then at brief detail, before naming the skill only. Absent = 3 / 3. */
   fadeDefault?: { full: number; brief: number };
+  /** Pace guide: the study hours a week the course is planned around. Turns module hours into a suggested pace for students. */
+  paceHoursPerWeek?: number;
+  /** Optional: about how many weeks a student should take to finish. Only checked against the course's hours; never shown as dates. */
+  targetWeeks?: number;
   /** How grading, retries and completion work (pass / not yet). Shown on the Start Here page. */
   retryPolicy?: string;
   /** Start Here page: what a student needs before starting. */
@@ -87,15 +84,16 @@ export interface CourseModule {
   progressMode?: "sequential" | "locked" | "free";
   solutionRevealAttempts?: number | null;
 
-  // Course map fields (MCA course layout plan). One module per instructional week by default.
+  // Course map fields. A course holds modules (one skill or topic each), and a module holds the
+  // lessons that teach it. Module time is the sum of its lessons' minutes, never stored.
   /** Original module identifier shown to students, e.g. "M02". A label only; order comes from `modules`. */
   code?: string;
-  /** "By the end of this week, you can …" — the module's measurable outcome. */
+  /** "By the end of this module, you can …" — the module's measurable outcome. */
   outcome?: string;
   /** Optional group of modules with a milestone (the plan's phase / campaign). */
   phase?: string;
-  /** Instructional weeks this module spans. Absent = 1. */
-  weeks?: number;
+  /** Support level for this module's lessons. Absent = the same as the module before it ("high" for the first). */
+  scaffold?: ScaffoldLevel;
   /** How students show mastery, e.g. "Accessible contact form in a GitHub repo". */
   requiredEvidence?: string;
   /** Pass rule, e.g. "Every checklist item met" or "80% on the module check". */
