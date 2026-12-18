@@ -98,7 +98,13 @@ export async function POST(req: Request) {
       }
     } else {
       const buffer = await buildDeckPptx(astToDeck(finalAst), getTheme(themeId));
-      ({ id: deckId, webViewLink } = await uploadPptxToDrive(buffer, name, accessToken));
+      // Drive converts the .pptx to Google Slides on upload (speaker notes survive). If conversion
+      // fails, the .pptx is kept as is so the export still succeeds.
+      try {
+        ({ id: deckId, webViewLink } = await uploadPptxToDrive(buffer, name, accessToken, { convertToSlides: true }));
+      } catch {
+        ({ id: deckId, webViewLink } = await uploadPptxToDrive(buffer, name, accessToken));
+      }
     }
 
     // File the deck the same place the classic lesson generator would — nested in the lesson's

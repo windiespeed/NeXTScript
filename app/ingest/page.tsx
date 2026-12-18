@@ -649,6 +649,12 @@ function IngestPageInner() {
   /** After an export the job is done: back to a completely blank form, as if the page had just
    * been opened, so the next deck doesn't start from the last one's course, lesson and notes. */
   function resetForNextDeck() {
+    // Opened from a lesson: the exported deck is listed there, so go back to it.
+    if (lessonIdParam) {
+      clearDraft(draftKey);
+      router.push(`/lessons/${lessonIdParam}`);
+      return;
+    }
     handleStartOver();
     // The key changes to "ingest:new" below, and the restore hook would otherwise load whatever
     // older draft is still saved there, bringing back a previous deck's fields.
@@ -748,13 +754,26 @@ function IngestPageInner() {
     }
   }
 
+  // Notes to Slides is hidden from the menu for now: decks are made and edited from a lesson.
+  if (!lessonIdParam) {
+    return (
+      <div className="max-w-xl mx-auto mt-16 text-center rounded-3xl p-8 space-y-3" style={{ background: "var(--bg-card)", border: "1px solid var(--border)" }}>
+        <h1 className="text-lg font-bold" style={{ color: "var(--text-primary)" }}>Decks are made from a lesson</h1>
+        <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
+          Open a lesson from its course and use the Slides row to make, edit or export its deck.
+        </p>
+        <Link href="/courses" className="inline-block rounded-full bg-[#0cc0df] px-4 py-2 text-xs font-semibold text-[#0a0b13] hover:opacity-90 transition">Go to Courses</Link>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>Content</p>
-        <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>Notes to Slides</h1>
+        <Link href={`/lessons/${lessonIdParam}`} className="text-sm text-[var(--accent-text)] hover:underline mb-2 block">← Back to Lesson</Link>
+        <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>Lesson Deck</h1>
         <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-          Paste rough notes or a brain-dump and get an instantly-rendered, presentation-ready slide deck.
+          Review, edit and export this lesson&apos;s slides onto the course template.
         </p>
       </div>
 
@@ -1264,7 +1283,7 @@ function IngestPageInner() {
                     {SPINNER}
                     Creating deck…
                   </span>
-                ) : (courseTemplateUrl && useCourseTemplate) || (!templateOn && theme.plain) ? "Export to Google Slides" : "Export to PowerPoint"}
+                ) : "Export to Google Slides"}
               </button>
               <button
                 onClick={handleSaveDraftAndClear}
