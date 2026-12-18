@@ -9,6 +9,8 @@ import type { Lesson } from "@/types/lesson";
 import type { FormQuestion } from "@/types/form";
 import { emptyQuestion } from "@/types/form";
 import { getSectionContent } from "@/lib/sections";
+import LessonQuestionsPanel from "@/components/quiz/LessonQuestionsPanel";
+import { hasOwnQuestions } from "@/lib/curriculum/quizPool";
 import { clearDraft } from "@/lib/draftStorage";
 import { useDraftAutosave, useDraftRestore } from "@/hooks/useDraftAutosave";
 import { useDiscardDraftOnLeave } from "@/hooks/useDiscardDraftOnLeave";
@@ -353,6 +355,9 @@ function NewQuizPageInner() {
   }
 
   const canAiGenerate = hasAiKey && (scope === "standalone" || resolvedLessonIds.length > 0 || selectedLessonIds.size > 0);
+  const quizLessons = allLessons.filter(l => resolvedLessonIds.includes(l.id));
+  // Every selected lesson has its own questions: the quiz is made from them, not drafted by AI.
+  const allHaveOwn = quizLessons.length > 0 && quizLessons.every(hasOwnQuestions);
   const needsModule = (scope === "lesson" || scope === "module") && modules.length > 0;
   const canSave = quizTitle.trim() && questions.length > 0 && !!selectedCourseId && (!needsModule || !!selectedModuleId);
   const importPreview = importText.trim() ? parsePastedQuestions(importText) : [];
@@ -494,8 +499,11 @@ function NewQuizPageInner() {
         </div>
       </div>
 
-      {/* ── AI Generate ── */}
-      {hasAiKey && (
+      {/* ── Lessons' own questions (the default for lessons that have them) ── */}
+      <LessonQuestionsPanel lessons={quizLessons} questions={questions} onAdd={qs => setQuestions(prev => [...prev, ...qs])} />
+
+      {/* ── AI Generate: only for lessons without their own questions ── */}
+      {hasAiKey && !allHaveOwn && (
         <div className={cardClass} style={cardStyle}>
           <p className={sectionLabel}>AI Generation</p>
           <p className="text-xs -mt-1" style={{ color: "var(--text-muted)" }}>

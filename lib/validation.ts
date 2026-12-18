@@ -336,6 +336,8 @@ const formQuestion = z.object({
   options: z.array(z.string().max(2_000)).max(50).default([]),
   correctAnswer: z.string().max(2_000).default(""),
   required: z.boolean().default(true),
+  /** Per-answer feedback, from a structured question's option explanations. */
+  feedback: z.object({ right: z.string().max(2_000).optional(), wrong: z.string().max(5_000).optional() }).optional(),
 });
 const formQuestions = z.array(formQuestion).max(500);
 
