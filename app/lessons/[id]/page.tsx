@@ -866,8 +866,8 @@ export default function LessonHubPage() {
                 icon={RESOURCE_ICON.slides} iconColor="var(--accent-purple)" title="Slides"
                 status={slidesStatus}
                 hint={hasSlides ? undefined
-                  : hasBlocks ? "Make a deck from this lesson's teaching blocks, then review and export it in Notes to Slides."
-                  : "Build this lesson's deck in Notes to Slides. Exports use the course template."}
+                  : hasBlocks ? "Make a deck from this lesson's teaching blocks, then review and export it."
+                  : "Build this lesson's deck from notes. Exports use the course template."}
                 action={
                   // With decks, the row's button makes another; each deck below has its own Edit.
                   // A lesson with teaching blocks makes its deck from them; Notes to Slides stays available.

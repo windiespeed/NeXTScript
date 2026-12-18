@@ -167,8 +167,8 @@ export default function EditLessonContentPage() {
             </p>
           ) : (
             <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-              These sections feed AI quiz drafts and the Overview Doc. Build slides in{" "}
-              <Link href={`/ingest?lessonId=${id}`} className="font-semibold hover:underline" style={{ color: "var(--accent-text)" }}>Notes to Slides</Link>.
+              These sections feed AI quiz drafts and the Overview Doc. Build slides from the{" "}
+              <Link href={`/ingest?lessonId=${id}`} className="font-semibold hover:underline" style={{ color: "var(--accent-text)" }}>lesson deck</Link>.
             </p>
           )}
         </div>

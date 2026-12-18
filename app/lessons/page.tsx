@@ -248,15 +248,9 @@ export default function LessonsPage() {
           <p className="text-xs font-semibold uppercase tracking-widest mb-1" style={{ color: "var(--text-muted)" }}>Content</p>
           <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>Lessons</h1>
           <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-            Every lesson, grouped by course. Build a lesson&apos;s slides in Notes to Slides.
+            Every lesson, grouped by course. Open a lesson to make its guide, quiz and slides.
           </p>
         </div>
-        <Link
-          href="/ingest"
-          className="rounded-full bg-gradient-to-r from-[#ff8c4a] to-[#e55a1e] px-4 py-2 text-sm font-bold text-[#0a0b13] hover:opacity-90 transition shadow"
-        >
-          + New Slides
-        </Link>
       </div>
 
       {/* Filter pills */}
@@ -319,12 +313,12 @@ export default function LessonsPage() {
       ) : totalFiltered === 0 ? (
         <div className="text-center py-20 rounded-3xl" style={{ background: "var(--bg-card)", border: "1px solid var(--border)" }}>
           <p className="text-sm font-semibold mb-1" style={{ color: "var(--text-primary)" }}>No lessons yet</p>
-          <p className="text-xs mb-5" style={{ color: "var(--text-muted)" }}>Create a slide deck in Notes to Slides to get started.</p>
+          <p className="text-xs mb-5" style={{ color: "var(--text-muted)" }}>Lessons are made from a course map. Start from a course.</p>
           <Link
-            href="/ingest"
+            href="/courses"
             className="rounded-full bg-gradient-to-r from-[#ff8c4a] to-[#e55a1e] px-4 py-2 text-sm font-semibold text-[#0a0b13] hover:opacity-90 transition"
           >
-            Create your first slides
+            Go to Courses
           </Link>
         </div>
       ) : (
