@@ -161,8 +161,8 @@ export default function EditLessonContentPage() {
           <h1 className="text-2xl font-bold" style={{ color: "var(--text-primary)" }}>Edit Lesson Content</h1>
           {lesson.structured ? (
             <p className="text-sm mt-1" style={{ color: "var(--text-secondary)" }}>
-              This lesson&apos;s teaching blocks, lab and quiz are drafted from the course map
-              {lesson.courseId && <>{" "}(<Link href={`/courses/${lesson.courseId}/draft-lessons?lesson=${id}`} className="font-semibold hover:underline" style={{ color: "var(--accent-text)" }}>draft or redraft them</Link>)</>}.
+              This lesson&apos;s teaching blocks, lab and quiz are edited in{" "}
+              <Link href={`/lessons/${id}/content`} className="font-semibold hover:underline" style={{ color: "var(--accent-text)" }}>Lesson Content</Link>.
               Sections made from that content are shown here read-only. The rest are extras you can write.
             </p>
           ) : (
