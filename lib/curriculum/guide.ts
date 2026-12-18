@@ -167,7 +167,7 @@ export function lessonToGuideHtml(lesson: Pick<Lesson, "title" | "structured">, 
 // ── Out-of-date detection ────────────────────────────────────────────────────
 
 /** JSON with object keys sorted, so the same content always gives the same string. */
-function stableJson(v: unknown): string {
+export function stableJson(v: unknown): string {
   if (Array.isArray(v)) return `[${v.map(stableJson).join(",")}]`;
   if (v && typeof v === "object") {
     return `{${Object.keys(v as object)
@@ -180,7 +180,7 @@ function stableJson(v: unknown): string {
 }
 
 /** FNV-1a, 32-bit, as hex. Not for security: just "did this content change". Same result in browser and server. */
-function fnv1a(s: string): string {
+export function fnv1a(s: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
     h ^= s.charCodeAt(i);

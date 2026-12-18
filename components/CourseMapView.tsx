@@ -1,5 +1,6 @@
 import type { ScaffoldLevel } from "@/types/course";
 import { formatMinutes, paceGuide, paceSummary } from "@/lib/curriculum/courseMap";
+import { SUPPORT_TEXT } from "@/lib/curriculum/mapExport";
 
 export interface PublicModule {
   code: string | null;
@@ -11,12 +12,6 @@ export interface PublicModule {
   support: ScaffoldLevel;
   lessons: { id: string; code: string | null; title: string; minutes: number | null; released: boolean }[];
 }
-
-const SUPPORT_TEXT: Record<ScaffoldLevel, string> = {
-  high: "Full step-by-step instructions",
-  medium: "Steps named, with brief guidance",
-  low: "The goal and a checklist; you work out the steps",
-};
 
 export interface PublicStartHere {
   prerequisites: string | null;
