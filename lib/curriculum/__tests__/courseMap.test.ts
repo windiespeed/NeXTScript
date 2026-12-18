@@ -11,6 +11,7 @@ import {
   paceGuide,
   paceSummary,
   realismWarnings,
+  suggestPaces,
   scaffoldLevelForModule,
   toStoredModule,
   type CourseMap,
@@ -287,5 +288,19 @@ describe("realismWarnings", () => {
       "The pace guide assumes 40 study hours a week, more than most self-paced students manage. At 15 hours a week the course takes about 2 weeks.",
     );
     expect(msgs(realismWarnings({ modules: [mod("1", [240, 240, 240, 240, 240])], targetWeeks: 0.5 as number }))[0]).toContain("Allow about 2 weeks (15 h/week)");
+  });
+});
+
+describe("suggestPaces", () => {
+  it("offers common weekly study times for a map with no pace", () => {
+    expect(suggestPaces(60 * 60)).toEqual([
+      { hoursPerWeek: 5, weeks: 12 },
+      { hoursPerWeek: 10, weeks: 6 },
+      { hoursPerWeek: 15, weeks: 4 },
+    ]);
+  });
+  it("keeps the instructor's weekly hours when set, and offers nothing for an empty map", () => {
+    expect(suggestPaces(61 * 60, 8)).toEqual([{ hoursPerWeek: 8, weeks: 8 }]);
+    expect(suggestPaces(0)).toEqual([]);
   });
 });

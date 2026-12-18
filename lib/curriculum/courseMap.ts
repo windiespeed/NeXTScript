@@ -231,6 +231,17 @@ export function paceGuide(moduleMinutesList: number[], hoursPerWeek: number | un
   });
 }
 
+/**
+ * Paces to offer when the map has lesson times but no pace yet (for example after an AI draft sized
+ * from scope alone): the weeks it would take at a few common weekly study times. If the instructor
+ * already chose study hours a week, only that one is offered.
+ */
+export function suggestPaces(totalMinutes: number, hoursPerWeek?: number | null): { hoursPerWeek: number; weeks: number }[] {
+  if (totalMinutes <= 0) return [];
+  const options = hoursPerWeek ? [hoursPerWeek] : [5, 10, 15];
+  return options.map(h => ({ hoursPerWeek: h, weeks: Math.max(1, Math.ceil(totalMinutes / 60 / h - 1e-9)) }));
+}
+
 /** "About 60 hours in all. At 10 hours a week, that's about 6 weeks, or about 1 module every 1.5 weeks." */
 export function paceSummary(moduleMinutesList: number[], hoursPerWeek: number | undefined | null): string | null {
   const total = moduleMinutesList.reduce((s, m) => s + m, 0);

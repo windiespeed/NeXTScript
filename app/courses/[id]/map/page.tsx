@@ -15,6 +15,7 @@ import {
   paceGuide,
   paceSummary,
   realismWarnings,
+  suggestPaces,
   scaffoldLevelForModule,
   toStoredModule,
   type CourseMap,
@@ -101,6 +102,9 @@ export default function CourseMapPage() {
   const minutesList = useMemo(() => modules.map(m => moduleMinutes(m, lessons)), [modules, lessons]);
   const pace = useMemo(() => paceGuide(minutesList, paceHours || null), [minutesList, paceHours]);
   const summary = paceSummary(minutesList, paceHours || null);
+  const mapMinutes = minutesList.reduce((sum, m) => sum + m, 0);
+  // With no length set (say the AI sized the draft from scope alone), offer paces that fit the map as it is.
+  const paceOptions = paceHours && targetWeeks ? [] : suggestPaces(mapMinutes, paceHours || null);
   // Realism checks run on whatever is on the page, so an AI draft is checked as soon as it's laid over.
   const warnings = useMemo(
     () =>
@@ -312,6 +316,18 @@ export default function CourseMapPage() {
             <p>{summary ? `The map now: ${summary.charAt(0).toLowerCase()}${summary.slice(1)}` : "The map has no lesson times yet."}</p>
           </div>
         </div>
+        {paceOptions.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap text-xs" style={{ color: "var(--text-secondary)" }}>
+            <span>Suggested pace for the map as it is (about {Math.round((mapMinutes / 60) * 10) / 10} hours):</span>
+            {paceOptions.map(o => (
+              <button key={o.hoursPerWeek} type="button" className={smallButton} style={{ border: "1px solid var(--border)", color: "var(--accent-text)" }}
+                onClick={() => change(() => { setPaceHours(o.hoursPerWeek); setTargetWeeks(o.weeks); })}>
+                {o.hoursPerWeek} h a week · {o.weeks} {o.weeks === 1 ? "week" : "weeks"}
+              </button>
+            ))}
+            <span style={{ color: "var(--text-muted)" }}>You can change either number after.</span>
+          </div>
+        )}
         {warnings.some(x => x.module === null) && (
           <ul className="text-[11px] list-disc pl-4" style={{ color: "var(--warning-text, #d97706)" }}>
             {warnings.filter(x => x.module === null).map((x, i) => <li key={i}>⚠ {x.message}</li>)}
@@ -323,7 +339,10 @@ export default function CourseMapPage() {
       <div className="rounded-3xl p-6 space-y-4" style={card}>
         <p className={sectionHeading}>2 · Draft with AI <span className="normal-case tracking-normal font-normal" style={{ color: "var(--text-muted)" }}>(optional)</span></p>
         <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-          {targetHours ? `Drafts about ${targetHours} hours of modules and lessons (step 1)` : "Drafts modules and lessons (set a length in step 1 to size them)"} from the course title,
+          {targetHours
+            ? `Drafts about ${targetHours} hours of modules and lessons (step 1)`
+            : "With no length in step 1, the AI sizes the course from its scope, and step 1 then suggests a pace. It drafts modules and lessons"}{" "}
+          from the course title,
           description, subject, student level and sources in Course Settings, plus your notes. The draft fills step 3 for you to review; nothing is saved until
           Save map. Modules are matched by code, so drafting again updates them instead of adding copies, and a module that already has lessons keeps them.
         </p>
