@@ -76,8 +76,8 @@ export const DERIVED_FROM: Partial<Record<BuiltinSectionId, string>> = {
 };
 
 /**
- * Per-lesson quiz questions as Google Forms questions. Per-option explanations have no slot in
- * FormQuestion and stay with the structured question.
+ * Per-lesson quiz questions as Google Forms questions. The right option's explanation becomes the
+ * feedback for a right answer; the wrong options' explanations, each named, the feedback for a wrong one.
  */
 export function questionsToForm(questions: Question[]): FormQuestion[] {
   return questions.map(q => {
@@ -89,6 +89,15 @@ export function questionsToForm(questions: Question[]): FormQuestion[] {
       options: q.options.map(o => o.text),
       correctAnswer: q.options.find(o => o.id === q.answerId)?.text ?? "",
       required: true,
+      // Forms has one text for a right answer and one for a wrong one, so the wrong one names
+      // each wrong option with its own explanation.
+      feedback: {
+        right: q.options.find(o => o.id === q.answerId)?.explanation,
+        wrong: q.options
+          .filter(o => o.id !== q.answerId)
+          .map(o => `${o.text}: ${o.explanation}`)
+          .join("\n"),
+      },
     };
   });
 }

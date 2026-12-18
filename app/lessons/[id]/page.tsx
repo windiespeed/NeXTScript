@@ -8,6 +8,7 @@ import type { Lesson, LessonResource } from "@/types/lesson";
 import type { SavedProject } from "@/types/project";
 import type { Course, CourseModule } from "@/types/course";
 import Dialog from "@/components/ui/Dialog";
+import { guideFingerprint, quizFingerprint } from "@/lib/curriculum/guide";
 
 const cardClass = "rounded-3xl p-5 space-y-4";
 const cardStyle = { background: "var(--bg-card)", border: "1px solid var(--border)" };
@@ -97,6 +98,8 @@ export default function LessonHubPage() {
 
   // The course's lessons, for Previous / Next navigation.
   const [courseLessons, setCourseLessons] = useState<Pick<Lesson, "id" | "title">[]>([]);
+  const [makingOutput, setMakingOutput] = useState<"guide" | "quiz" | null>(null);
+  const [outputError, setOutputError] = useState("");
 
   useEffect(() => {
     // Moving to another lesson (Previous / Next) reuses this page, so clear per-lesson UI state.
@@ -373,6 +376,23 @@ export default function LessonHubPage() {
       next.has(quizId) ? next.delete(quizId) : next.add(quizId);
       return next;
     });
+  }
+
+  // Student guide and lesson quiz, made from the lesson's structured content.
+
+  async function handleMakeOutput(kind: "guide" | "quiz") {
+    setMakingOutput(kind);
+    setOutputError("");
+    try {
+      const res = await fetch(`/api/lessons/${id}/${kind === "guide" ? "guide" : "quiz-form"}`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Something went wrong.");
+      setLesson(prev => prev ? { ...prev, generated: { ...prev.generated, [kind]: data[kind] } } : prev);
+    } catch (err) {
+      setOutputError(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setMakingOutput(null);
+    }
   }
 
   async function handleGenerateOverview() {
@@ -805,6 +825,53 @@ export default function LessonHubPage() {
                   </div>
                 }
               />
+
+              {/* Student guide and lesson quiz, from structured content */}
+              {lesson.structured && (() => {
+                const s = lesson.structured;
+                const rows = [
+                  {
+                    kind: "guide" as const, title: "Student Guide", icon: RESOURCE_ICON.doc, color: "#0cc0df",
+                    ready: !!(s.blocks?.length || s.lab), out: lesson.generated?.guide,
+                    current: guideFingerprint(lesson),
+                    hint: "The self-paced guide students work from, built from this lesson's teaching blocks, checks, lab and troubleshooting.",
+                    notReady: "Add teaching blocks or a lab to this lesson first.",
+                    remake: "Update", note: "Updating rewrites the same Doc, so shared links keep working.",
+                  },
+                  {
+                    kind: "quiz" as const, title: "Lesson Quiz", icon: RESOURCE_ICON.form, color: "#ff8c4a",
+                    ready: !!s.quiz?.perLesson?.length, out: lesson.generated?.quiz,
+                    current: quizFingerprint(lesson),
+                    hint: "A Google Forms quiz from this lesson's own questions, with each option's explanation as feedback.",
+                    notReady: "Add quiz questions to this lesson first.",
+                    remake: "Make a new one", note: "Makes a new Form; the earlier one stays in Drive with its responses.",
+                  },
+                ];
+                return rows.map(r => {
+                  const stale = !!r.out && r.out.fingerprint !== r.current;
+                  return (
+                    <MaterialRow key={r.kind}
+                      icon={r.icon} iconColor={r.color} title={r.title}
+                      status={!r.out ? { label: "Not made", color: "var(--text-muted)" }
+                        : stale ? { label: "Out of date", color: "#ff8c4a" }
+                        : { label: "Up to date", color: "var(--success-text)" }}
+                      hint={!r.ready ? r.notReady : stale ? `The lesson changed after this was made. ${r.note}` : r.out ? undefined : r.hint}
+                      action={
+                        <div className="flex items-center gap-3">
+                          {r.out && (
+                            <a href={r.out.url} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold hover:underline" style={{ color: "var(--accent-text)" }}>Open ↗</a>
+                          )}
+                          <button onClick={() => handleMakeOutput(r.kind)} disabled={!r.ready || makingOutput !== null}
+                            className={r.out && !stale ? secondaryBtn : primaryBtn} style={r.out && !stale ? secondaryBtnStyle : primaryBtnStyle}>
+                            {makingOutput === r.kind ? "Working…" : r.out ? r.remake : "Make"}
+                          </button>
+                        </div>
+                      }
+                    />
+                  );
+                });
+              })()}
+              {outputError && <p role="alert" className="text-xs py-2" style={{ color: "var(--danger-text)" }}>{outputError}</p>}
 
               {/* Quiz */}
               <MaterialRow

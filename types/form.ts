@@ -7,6 +7,8 @@ export interface FormQuestion {
   options: string[];        // used for multiple_choice
   correctAnswer: string;    // used for multiple_choice grading (optional, leave "" to skip)
   required: boolean;
+  /** Shown after answering a graded multiple-choice question (lesson quizzes from structured content). */
+  feedback?: { right?: string; wrong?: string };
 }
 
 export function emptyQuestion(id: string): FormQuestion {
