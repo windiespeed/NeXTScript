@@ -8,6 +8,7 @@ import Link from "next/link";
 import type { Exercise } from "@/types/exercise";
 import type { RubricCriterion } from "@/lib/curriculum/schema";
 import { criterionExercises, isNextboxCriterion } from "@/lib/curriculum/nextboxEvidence";
+import ExerciseDrafts from "@/components/ExerciseDrafts";
 
 export default function LessonExercises({ courseId, lessonId, rubric }: {
   courseId: string;
@@ -15,11 +16,13 @@ export default function LessonExercises({ courseId, lessonId, rubric }: {
   rubric?: RubricCriterion[];
 }) {
   const [all, setAll] = useState<Exercise[] | null>(null);
+  const [reload, setReload] = useState(0);
+  const [drafting, setDrafting] = useState(false);
   useEffect(() => {
     fetch(`/api/exercises?courseId=${encodeURIComponent(courseId)}`)
       .then(r => r.json()).then(d => setAll(Array.isArray(d) ? d : []))
       .catch(() => setAll([]));
-  }, [courseId]);
+  }, [courseId, reload]);
 
   const mine = (all ?? []).filter(e => e.lessonId === lessonId).sort((a, b) => a.order - b.order);
   const evidence = (rubric ?? []).filter(isNextboxCriterion);
@@ -48,12 +51,24 @@ export default function LessonExercises({ courseId, lessonId, rubric }: {
           </div>
           <p className="hidden sm:block text-[11px]" style={{ color: "var(--text-muted)" }}>{hint}</p>
         </div>
-        <Link href={`/courses/${courseId}/exercises/new?lessonId=${lessonId}`}
-          className="shrink-0 inline-flex items-center rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 whitespace-nowrap"
-          style={{ background: "var(--brand-gradient)" }}>
-          + Exercise
-        </Link>
+        <div className="shrink-0 flex items-center gap-2">
+          <button onClick={() => setDrafting(v => !v)} aria-expanded={drafting}
+            className="inline-flex items-center rounded-lg px-3.5 py-1.5 text-xs font-semibold transition hover:bg-[var(--bg-card-hover)] whitespace-nowrap"
+            style={{ color: "var(--text-secondary)", border: "1px solid var(--border)" }}>
+            Draft with AI
+          </button>
+          <Link href={`/courses/${courseId}/exercises/new?lessonId=${lessonId}`}
+            className="inline-flex items-center rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 whitespace-nowrap"
+            style={{ background: "var(--brand-gradient)" }}>
+            + Exercise
+          </Link>
+        </div>
       </div>
+      {drafting && (
+        <ExerciseDrafts courseId={courseId} lessonId={lessonId}
+          nextOrder={mine.reduce((m, e) => Math.max(m, e.order), 0) + 1}
+          onSaved={() => setReload(n => n + 1)} onClose={() => setDrafting(false)} />
+      )}
       {mine.length > 0 && (
         <ul className="mt-3 space-y-1.5 sm:pl-11">
           {mine.map(e => (
