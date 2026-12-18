@@ -5,6 +5,7 @@
  * Requires a user OAuth access token (stored on the session after sign-in).
  */
 
+import type { FormQuestion } from "@/types/form";
 import { google } from "googleapis";
 import { Readable } from "stream";
 import type { Lesson } from "@/types/lesson";
@@ -340,11 +341,61 @@ export async function buildOverviewDoc(
 
 // ─── Forms (Quiz) ────────────────────────────────────────────────────────────
 
+/** Forms rejects newlines in any displayed single-line text (titles, options, feedback). */
+export function oneLine(text: string): string {
+  return text.replace(/\s*[\r\n]+\s*/g, " ").trim();
+}
+
+/**
+ * Forms createItem requests for quiz questions. A question's first paragraph is its title; anything
+ * after a blank line (e.g. a code snippet) goes in the item description, which may span lines.
+ * Options, the correct answer and feedback are flattened to one line, the same way, so the correct
+ * answer still matches its option.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function formItemsFor(questions: FormQuestion[]): any[] {
+  return questions.map((q, i) => {
+    const [head, ...rest] = q.text.trim().split(/\r?\n\s*\r?\n/);
+    const title = oneLine(head);
+    const description = rest.join("\n\n").trim();
+    let question: Record<string, unknown>;
+    if (q.type === "multiple_choice") {
+      const options = [...new Set(q.options.map(oneLine).filter(Boolean))].map(value => ({ value }));
+      const correct = oneLine(q.correctAnswer);
+      const right = q.feedback?.right ? oneLine(q.feedback.right) : "";
+      // Each wrong option's explanation is on its own line in the stored feedback; Forms needs one line.
+      const wrong = q.feedback?.wrong ? q.feedback.wrong.split(/\r?\n/).map(oneLine).filter(Boolean).join(" · ") : "";
+      question = {
+        required: q.required,
+        ...(correct
+          ? {
+              grading: {
+                pointValue: 10,
+                correctAnswers: { answers: [{ value: correct }] },
+                ...(right ? { whenRight: { text: right } } : {}),
+                ...(wrong ? { whenWrong: { text: wrong } } : {}),
+              },
+            }
+          : {}),
+        choiceQuestion: { type: "RADIO", options },
+      };
+    } else {
+      question = { required: q.required, textQuestion: { paragraph: q.type === "paragraph" } };
+    }
+    return {
+      createItem: {
+        item: { title, ...(description ? { description } : {}), questionItem: { question } },
+        location: { index: i },
+      },
+    };
+  });
+}
+
 export async function buildQuiz(lesson: Lesson, accessToken: string, folderId?: string): Promise<string> {
   const forms = google.forms({ version: "v1", auth: getAuthClient(accessToken) });
 
   const form = await forms.forms.create({
-    requestBody: { info: { title: `QUIZ: ${lesson.title} — ${lesson.subtitle}` } },
+    requestBody: { info: { title: oneLine(`QUIZ: ${lesson.title}${lesson.subtitle ? ` — ${lesson.subtitle}` : ""}`) } },
   });
   const formId = form.data.formId!;
 
@@ -352,43 +403,7 @@ export async function buildQuiz(lesson: Lesson, accessToken: string, folderId?: 
   const structuredQuestions = lesson.structured?.quiz?.perLesson;
   const customQuestions = (structuredQuestions?.length ? questionsToForm(structuredQuestions) : lesson.quizQuestions)?.filter(q => q.text.trim());
 
-  let items: any[];
-
-  if (customQuestions && customQuestions.length > 0) {
-    // Use custom questions defined in the lesson
-    items = customQuestions.map((q, i) => {
-      let questionItem: any;
-      if (q.type === "multiple_choice") {
-        const opts = q.options.filter(o => o.trim()).map(o => ({ value: o }));
-        questionItem = {
-          question: {
-            required: q.required,
-            ...(q.correctAnswer.trim()
-              ? {
-                  grading: {
-                    pointValue: 10,
-                    correctAnswers: { answers: [{ value: q.correctAnswer }] },
-                    ...(q.feedback?.right ? { whenRight: { text: q.feedback.right } } : {}),
-                    ...(q.feedback?.wrong ? { whenWrong: { text: q.feedback.wrong } } : {}),
-                  },
-                }
-              : {}),
-            choiceQuestion: { type: "RADIO", options: opts },
-          },
-        };
-      } else {
-        questionItem = {
-          question: {
-            required: q.required,
-            textQuestion: { paragraph: q.type === "paragraph" },
-          },
-        };
-      }
-      return { createItem: { item: { title: q.text, questionItem }, location: { index: i } } };
-    });
-  } else {
-    items = [];
-  }
+  const items = customQuestions?.length ? formItemsFor(customQuestions) : [];
 
   // Must make the form a quiz BEFORE adding graded items — two separate batches.
   // VERIFIED auto-collects the respondent's email from their signed-in Google account — students
@@ -407,10 +422,16 @@ export async function buildQuiz(lesson: Lesson, accessToken: string, folderId?: 
   });
 
   if (items.length > 0) {
-    await forms.forms.batchUpdate({
-      formId,
-      requestBody: { requests: items },
-    });
+    try {
+      await forms.forms.batchUpdate({
+        formId,
+        requestBody: { requests: items },
+      });
+    } catch (err) {
+      // Don't leave an empty Form behind in Drive when its questions are rejected.
+      await google.drive({ version: "v3", auth: getAuthClient(accessToken) }).files.delete({ fileId: formId }).catch(() => {});
+      throw err;
+    }
   }
 
   // Move into the specified Drive folder (course folder)

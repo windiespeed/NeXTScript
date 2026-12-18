@@ -95,7 +95,8 @@ export function questionsToForm(questions: Question[]): FormQuestion[] {
         right: q.options.find(o => o.id === q.answerId)?.explanation,
         wrong: q.options
           .filter(o => o.id !== q.answerId)
-          .map(o => `${o.text}: ${o.explanation}`)
+          // One line per wrong option, so each explanation's own line breaks are flattened.
+          .map(o => `${o.text}: ${o.explanation}`.replace(/\s*[\r\n]+\s*/g, " "))
           .join("\n"),
       },
     };
