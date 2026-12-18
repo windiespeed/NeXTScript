@@ -102,6 +102,22 @@ export interface Lesson {
    * content, and the matching prose section is derived from it at read time, never stored — see
    * getSectionContent() in lib/sections.ts. Absent on lessons written only as prose. */
   structured?: StructuredLesson;
+
+  /** Files made from the structured content, each with the fingerprint of what it was built from
+   * (lib/curriculum/guide.ts), so the lesson page can say when one is out of date. Server-written only. */
+  generated?: {
+    guide?: GeneratedOutput;
+    quiz?: GeneratedOutput;
+  };
+}
+
+/** A Drive file made from a lesson's structured content. */
+export interface GeneratedOutput {
+  url: string;
+  fileId: string;
+  /** guideFingerprint() / quizFingerprint() of the lesson when the file was made. */
+  fingerprint: string;
+  createdAt: string;
 }
 
 export type LessonInput = Omit<

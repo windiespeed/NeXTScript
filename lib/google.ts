@@ -189,6 +189,41 @@ export async function uploadPptxToDrive(
   return { id: res.data.id!, webViewLink: res.data.webViewLink! };
 }
 
+export const GOOGLE_DOC_MIME = "application/vnd.google-apps.document";
+
+/**
+ * Writes an HTML document to Drive as a Google Doc (Drive converts it on the way in). With an
+ * existing file id, replaces that Doc's content in place so its link stays the same; if that file
+ * is gone or can't be written, makes a new one.
+ */
+export async function upsertHtmlAsGoogleDoc(
+  name: string,
+  html: string,
+  accessToken: string,
+  existingFileId?: string,
+): Promise<{ id: string; webViewLink: string; replaced: boolean }> {
+  const drive = google.drive({ version: "v3", auth: getAuthClient(accessToken) });
+  if (existingFileId) {
+    try {
+      const res = await drive.files.update({
+        fileId: existingFileId,
+        requestBody: { name },
+        media: { mimeType: "text/html", body: Readable.from(Buffer.from(html, "utf8")) },
+        fields: "id, webViewLink, trashed",
+      });
+      if (!res.data.trashed) return { id: res.data.id!, webViewLink: res.data.webViewLink!, replaced: true };
+    } catch {
+      // Deleted, no access, or not a Doc any more: fall through and make a new one.
+    }
+  }
+  const res = await drive.files.create({
+    requestBody: { name, mimeType: GOOGLE_DOC_MIME },
+    media: { mimeType: "text/html", body: Readable.from(Buffer.from(html, "utf8")) },
+    fields: "id, webViewLink",
+  });
+  return { id: res.data.id!, webViewLink: res.data.webViewLink!, replaced: false };
+}
+
 // ─── Slides ─────────────────────────────────────────────────────────────────
 
 /** Strip leading bullet characters from every line. */
@@ -329,7 +364,14 @@ export async function buildQuiz(lesson: Lesson, accessToken: string, folderId?: 
           question: {
             required: q.required,
             ...(q.correctAnswer.trim()
-              ? { grading: { pointValue: 10, correctAnswers: { answers: [{ value: q.correctAnswer }] } } }
+              ? {
+                  grading: {
+                    pointValue: 10,
+                    correctAnswers: { answers: [{ value: q.correctAnswer }] },
+                    ...(q.feedback?.right ? { whenRight: { text: q.feedback.right } } : {}),
+                    ...(q.feedback?.wrong ? { whenWrong: { text: q.feedback.wrong } } : {}),
+                  },
+                }
               : {}),
             choiceQuestion: { type: "RADIO", options: opts },
           },
