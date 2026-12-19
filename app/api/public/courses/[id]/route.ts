@@ -3,12 +3,13 @@ import { courseStore } from "@/lib/courseStore";
 import { store } from "@/lib/store";
 import { serverError } from "@/lib/apiErrors";
 import { scaffoldLevelForModule } from "@/lib/curriculum/courseMap";
+import { publicLessons } from "@/lib/publicLessons";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Public endpoint — no auth required.
- * Returns course info, released lessons, and the course map: every module's outcome, evidence,
+ * Returns course info, released lessons (with their Student Guide and Lesson Quiz links), and the course map: every module's outcome, evidence,
  * pass rule and support level, its lesson outline (code, title, minutes) and the pace guide's study
  * hours. The map is public on purpose: students should see exactly what each module asks of them.
  * Lesson content stays limited to released lessons.
@@ -22,11 +23,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
 
     // Fetch all lessons in this course (any collaborator's), return only released ones
     const allLessons = await store.getAllByCourse(id);
-    const releasedLessons = allLessons
-      .filter((l) => l.released)
-      .map(({ id, title, subtitle, topics, deadline, tag, status, folderUrl }) => ({
-        id, title, subtitle, topics, deadline, tag, status, folderUrl,
-      }));
+    // Released lessons in course order, with their Student Guide and Lesson Quiz. No due dates:
+    // courses are self-paced.
+    const releasedLessons = publicLessons(course, allLessons);
 
     const byId = new Map(allLessons.map(l => [l.id, l]));
     const modules = (course.modules ?? []).map((m, i, all) => ({
@@ -49,15 +48,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       description: course.description,
       gradeLevel: course.gradeLevel,
       term: course.term,
-      subject: course.settings.subject,
-      industry: course.settings.industry,
+      subject: course.settings?.subject,
+      industry: course.settings?.industry,
       lessons: releasedLessons,
       modules,
       startHere: {
-        prerequisites: course.settings.prerequisites ?? null,
-        courseOutcomes: course.settings.courseOutcomes ?? [],
-        retryPolicy: course.settings.retryPolicy ?? null,
-        paceHoursPerWeek: course.settings.paceHoursPerWeek ?? null,
+        prerequisites: course.settings?.prerequisites ?? null,
+        courseOutcomes: course.settings?.courseOutcomes ?? [],
+        retryPolicy: course.settings?.retryPolicy ?? null,
+        paceHoursPerWeek: course.settings?.paceHoursPerWeek ?? null,
       },
     });
   } catch (err) {

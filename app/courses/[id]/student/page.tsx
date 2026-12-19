@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import type { Lesson } from "@/types/lesson";
+import type { PublicLesson } from "@/lib/publicLessons";
 import CourseMapView, { type PublicModule, type PublicStartHere } from "@/components/CourseMapView";
 
 interface PublicCourse {
@@ -13,29 +13,45 @@ interface PublicCourse {
   term?: string;
   subject?: string;
   industry?: string;
-  lessons: Pick<Lesson, "id" | "title" | "subtitle" | "topics" | "deadline" | "tag" | "status" | "folderUrl">[];
+  lessons: PublicLesson[];
   modules?: PublicModule[];
   startHere?: PublicStartHere;
 }
+
+/** Where students practise exercises (set NEXT_PUBLIC_NEXTBOX_URL; local dev runs NeXTBox on port 3001). */
+const NEXTBOX_URL = process.env.NEXT_PUBLIC_NEXTBOX_URL || (process.env.NODE_ENV === "development" ? "http://localhost:3001" : "");
+
+const linkButton = "shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-80";
 
 export default function StudentCoursePage() {
   const { id } = useParams<{ id: string }>();
   const [course, setCourse] = useState<PublicCourse | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     fetch(`/api/public/courses/${id}`)
       .then((r) => {
-        if (r.status === 404) { setNotFound(true); setLoading(false); return null; }
+        if (r.status === 404) { setNotFound(true); return null; }
+        if (!r.ok) throw new Error();
         return r.json();
       })
-      .then((data) => {
-        if (data) { setCourse(data); setLoading(false); }
-      });
+      .then((data) => { if (data) setCourse(data); })
+      .catch(() => setLoadError(true))
+      .finally(() => setLoading(false));
   }, [id]);
 
   if (loading) return <p className="text-sm text-[var(--accent-text)] mt-10">Loading course…</p>;
+
+  if (loadError) {
+    return (
+      <div className="text-center py-20" role="alert">
+        <p className="text-lg font-semibold mb-2" style={{ color: "var(--text-primary)" }}>Couldn&apos;t load this course.</p>
+        <p className="text-sm" style={{ color: "var(--text-muted)" }}>Check your connection and refresh the page.</p>
+      </div>
+    );
+  }
 
   if (notFound || !course) {
     return (
@@ -72,6 +88,22 @@ export default function StudentCoursePage() {
       </div>
 
       <CourseMapView modules={course.modules ?? []} startHere={course.startHere} />
+
+      {/* NeXTBox: coding practice with instant feedback */}
+      {NEXTBOX_URL && (
+        <div className="flex flex-wrap items-center gap-4 rounded-3xl px-5 py-4" style={{ background: "var(--bg-card)", border: "1px solid var(--border)" }}>
+          <div className="flex-1 min-w-[200px]">
+            <p className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>Practise in NeXTBox</p>
+            <p className="text-xs mt-0.5" style={{ color: "var(--text-secondary)" }}>
+              Coding exercises for each released lesson, with tests that check your work as you go. Sign in with Google and enter the join code your instructor gives you.
+            </p>
+          </div>
+          <a href={NEXTBOX_URL} target="_blank" rel="noopener noreferrer" className={linkButton}
+            style={{ background: "var(--accent-bg)", border: "1px solid var(--border)", color: "var(--accent-text)" }}>
+            Open NeXTBox ↗<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </div>
+      )}
 
       {/* Lessons */}
       {course.lessons.length === 0 ? (
@@ -120,10 +152,11 @@ export default function StudentCoursePage() {
                     <p className="text-xs mt-2 line-clamp-2 text-[var(--accent-text)]">{lesson.topics}</p>
                   )}
                   <div className="flex flex-wrap items-center gap-3 mt-2">
-                    {lesson.deadline && (
-                      <span className="text-xs" style={{ color: "var(--text-muted)" }}>
-                        Due <span className="font-medium" style={{ color: "var(--text-primary)" }}>{lesson.deadline}</span>
-                      </span>
+                    {lesson.code && (
+                      <span className="text-xs font-mono" style={{ color: "var(--text-muted)" }}>{lesson.code}</span>
+                    )}
+                    {!!lesson.minutes && (
+                      <span className="text-xs" style={{ color: "var(--text-muted)" }}>About {lesson.minutes} minutes</span>
                     )}
                     {lesson.tag && (
                       <span className="rounded px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent-text)]" style={{ background: "var(--accent-bg)" }}>
@@ -133,18 +166,27 @@ export default function StudentCoursePage() {
                   </div>
                 </div>
 
-                {/* Drive folder link */}
-                {lesson.folderUrl && (
-                  <a
-                    href={lesson.folderUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition hover:opacity-80"
-                    style={{ background: "rgba(99,102,241,0.12)", border: "1px solid rgba(99,102,241,0.35)", color: "var(--accent-purple)" }}
-                  >
-                    Open ↗
-                  </a>
-                )}
+                {/* What students use: the guide they work from, the quiz, and the lesson's folder */}
+                <div className="flex flex-wrap justify-end gap-2 shrink-0">
+                  {lesson.guideUrl && (
+                    <a href={lesson.guideUrl} target="_blank" rel="noopener noreferrer" className={linkButton}
+                      style={{ background: "var(--accent-bg)", border: "1px solid var(--border)", color: "var(--accent-text)" }}>
+                      Student Guide ↗<span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  )}
+                  {lesson.quizUrl && (
+                    <a href={lesson.quizUrl} target="_blank" rel="noopener noreferrer" className={linkButton}
+                      style={{ background: "rgba(255,140,74,0.12)", border: "1px solid rgba(255,140,74,0.35)", color: "#ff8c4a" }}>
+                      Quiz ↗<span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  )}
+                  {lesson.folderUrl && !lesson.guideUrl && (
+                    <a href={lesson.folderUrl} target="_blank" rel="noopener noreferrer" className={linkButton}
+                      style={{ background: "rgba(99,102,241,0.12)", border: "1px solid rgba(99,102,241,0.35)", color: "var(--accent-purple)" }}>
+                      Open ↗<span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  )}
+                </div>
               </div>
             ))}
           </div>
