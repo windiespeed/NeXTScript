@@ -1217,19 +1217,6 @@ export default function DriveCourseEditor({ driveId, onUnlink }: Props) {
                         <div className="absolute right-0 top-full mt-1 z-30 rounded-2xl p-3 min-w-[200px] max-w-[calc(100vw-2rem)] space-y-3" style={{ background: "var(--bg-card)", border: "1px solid var(--border)", boxShadow: "var(--shadow-float)" }}>
                           <p className="text-[10px] font-semibold uppercase tracking-widest" style={{ color: "var(--text-muted)" }}>NeXTBox Overrides</p>
                           <div>
-                            <label htmlFor={`progress-mode-${lesson.id}`} className="block text-[10px] mb-1" style={{ color: "var(--text-muted)" }}>Progress Mode</label>
-                            <select id={`progress-mode-${lesson.id}`}
-                              value={lesson.progressMode ?? ""}
-                              onChange={e => handlePatchLesson(lesson.id, { progressMode: (e.target.value || undefined) as any })}
-                              className="w-full rounded-lg px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-[var(--focus-ring)]"
-                              style={{ background: "var(--bg-card-hover)", color: "var(--text-primary)", border: "1px solid var(--border)" }}>
-                              <option value="">Inherit from module</option>
-                              <option value="sequential">Sequential</option>
-                              <option value="locked">Locked</option>
-                              <option value="free">Free</option>
-                            </select>
-                          </div>
-                          <div>
                             <label htmlFor={`solution-after-${lesson.id}`} className="block text-[10px] mb-1" style={{ color: "var(--text-muted)" }}>Solution After (attempts)</label>
                             <input id={`solution-after-${lesson.id}`}
                               type="number" min="1"
@@ -1338,14 +1325,13 @@ export default function DriveCourseEditor({ driveId, onUnlink }: Props) {
                             <div className="flex items-center gap-1.5">
                               <label htmlFor={`module-progress-${mod.id}`} className="text-[10px]" style={{ color: "var(--text-muted)" }}>Progress:</label>
                               <select id={`module-progress-${mod.id}`}
-                                value={mod.progressMode ?? ""}
+                                value={mod.progressMode === "sequential" ? "locked" : mod.progressMode ?? ""}
                                 onChange={e => saveModules(driveModules.map(m => m.id === mod.id ? { ...m, progressMode: (e.target.value || undefined) as any } : m))}
                                 className="rounded px-1.5 py-0.5 text-[10px] focus:outline-none focus:ring-1 focus:ring-[var(--focus-ring)]"
                                 style={{ background: "var(--bg-card-hover)", color: "var(--text-primary)", border: "1px solid var(--border)" }}>
-                                <option value="">Default</option>
-                                <option value="sequential">Sequential</option>
-                                <option value="locked">Locked</option>
-                                <option value="free">Free</option>
+                                <option value="">Course default (in order)</option>
+                                <option value="locked">In order: finish the previous module first</option>
+                                <option value="free">Any order</option>
                               </select>
                             </div>
                             <div className="flex items-center gap-1.5">
