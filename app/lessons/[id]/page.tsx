@@ -966,7 +966,7 @@ export default function LessonHubPage() {
                     current: quizFingerprint(lesson),
                     hint: "A Google Forms quiz from this lesson's own questions, with each option's explanation as feedback.",
                     notReady: "Draft this lesson's content first (above); the quiz uses its questions.",
-                    remake: "Make a new one", note: "Makes a new Form; the earlier one stays in Drive with its responses.",
+                    remake: "Update", note: "Updating rewrites the same Form, so its Classroom link and responses stay. Answers to questions you removed are hidden from the summary.",
                   },
                 ];
                 return rows.map(r => {

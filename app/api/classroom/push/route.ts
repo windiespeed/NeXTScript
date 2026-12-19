@@ -7,6 +7,7 @@ import { store } from "@/lib/store";
 import { projectStore } from "@/lib/projectStore";
 import { getOrCreateClassroomTopic, pushLessonToClassroom } from "@/lib/google";
 import { classroomDecks, listLessonDecks } from "@/lib/lessonDecks";
+import { classroomFilesFor } from "@/lib/classroomFiles";
 
 export const dynamic = "force-dynamic";
 
@@ -57,8 +58,8 @@ export async function POST(req: Request) {
         const decks = classroomDecks(await listLessonDecks(lesson));
         const quiz = allProjects.find(p => p.type === "form" && p.isQuiz && (p.lessonId === lessonId || p.lessonIds?.includes(lessonId)) && p.url);
         const slidesUrls = decks.map(d => d.url);
-        const docUrl = lesson.overviewUrl;
-        const formUrl = quiz?.url;
+        // Structured lessons send their Student Guide and Lesson Quiz; prose lessons the older files.
+        const { docUrl, docLabel, formUrl } = classroomFilesFor(lesson, quiz);
 
         const description = lesson.overview || lesson.subtitle || undefined;
 
@@ -69,6 +70,7 @@ export async function POST(req: Request) {
           topicId,
           slidesUrls,
           docUrl,
+          docLabel,
           formUrl,
           lessonType: lesson.lessonType,
           accessToken,
