@@ -391,17 +391,85 @@ export function formItemsFor(questions: FormQuestion[]): any[] {
   });
 }
 
+/** The quiz questions buildQuiz uses: the structured per-lesson questions when present, otherwise quizQuestions. */
+function quizQuestionsFor(lesson: Lesson): FormQuestion[] | undefined {
+  const structuredQuestions = lesson.structured?.quiz?.perLesson;
+  return (structuredQuestions?.length ? questionsToForm(structuredQuestions) : lesson.quizQuestions)?.filter(q => q.text.trim());
+}
+
+/**
+ * Requests that swap a Form's questions for new ones in one atomic batch: delete every existing item
+ * (last first, so indexes stay valid), then create the new ones from index 0.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function replaceItemsRequests(existingCount: number, items: any[]): any[] {
+  const deletes = Array.from({ length: existingCount }, (_, i) => ({ deleteItem: { location: { index: existingCount - 1 - i } } }));
+  return [...deletes, ...items];
+}
+
+/**
+ * Publishes a Form so it accepts responses. Since March 31, 2026, Forms made through the API start
+ * unpublished, and students see "not accepting responses" until this runs.
+ * https://developers.google.com/workspace/forms/api/guides/api-changes-to-google-forms
+ */
+export async function publishForm(formId: string, accessToken: string): Promise<void> {
+  const forms = google.forms({ version: "v1", auth: getAuthClient(accessToken) });
+  await forms.forms.setPublishSettings({
+    formId,
+    requestBody: {
+      publishSettings: { publishState: { isPublished: true, isAcceptingResponses: true } },
+      updateMask: "publishState",
+    },
+  });
+}
+
+/**
+ * Updates an existing quiz Form in place: new title and questions, same Form, so its link in Classroom
+ * and its responses stay. Returns false when the Form can't be updated (deleted, trashed or no access),
+ * so the caller can make a new one.
+ */
+export async function updateQuiz(lesson: Lesson, formId: string, accessToken: string): Promise<boolean> {
+  const forms = google.forms({ version: "v1", auth: getAuthClient(accessToken) });
+  const drive = google.drive({ version: "v3", auth: getAuthClient(accessToken) });
+  let existingCount: number;
+  try {
+    const meta = await drive.files.get({ fileId: formId, fields: "trashed" });
+    if (meta.data.trashed) return false;
+    const form = await forms.forms.get({ formId });
+    existingCount = form.data.items?.length ?? 0;
+  } catch {
+    return false;
+  }
+  const questions = quizQuestionsFor(lesson);
+  const items = questions?.length ? formItemsFor(questions) : [];
+  await forms.forms.batchUpdate({
+    formId,
+    requestBody: {
+      requests: [
+        { updateFormInfo: { info: { title: quizTitle(lesson) }, updateMask: "title" } },
+        { updateSettings: { settings: { quizSettings: { isQuiz: true }, emailCollectionType: "VERIFIED" }, updateMask: "quizSettings,emailCollectionType" } },
+        ...replaceItemsRequests(existingCount, items),
+      ],
+    },
+  });
+  await publishForm(formId, accessToken);
+  return true;
+}
+
+function quizTitle(lesson: Pick<Lesson, "title" | "subtitle">): string {
+  return oneLine(`QUIZ: ${lesson.title}${lesson.subtitle ? ` — ${lesson.subtitle}` : ""}`);
+}
+
 export async function buildQuiz(lesson: Lesson, accessToken: string, folderId?: string): Promise<string> {
   const forms = google.forms({ version: "v1", auth: getAuthClient(accessToken) });
 
   const form = await forms.forms.create({
-    requestBody: { info: { title: oneLine(`QUIZ: ${lesson.title}${lesson.subtitle ? ` — ${lesson.subtitle}` : ""}`) } },
+    requestBody: { info: { title: quizTitle(lesson) } },
   });
   const formId = form.data.formId!;
 
   // Structured per-lesson questions are the source when present; otherwise the lesson's own quiz questions.
-  const structuredQuestions = lesson.structured?.quiz?.perLesson;
-  const customQuestions = (structuredQuestions?.length ? questionsToForm(structuredQuestions) : lesson.quizQuestions)?.filter(q => q.text.trim());
+  const customQuestions = quizQuestionsFor(lesson);
 
   const items = customQuestions?.length ? formItemsFor(customQuestions) : [];
 
@@ -432,6 +500,14 @@ export async function buildQuiz(lesson: Lesson, accessToken: string, folderId?: 
       await google.drive({ version: "v3", auth: getAuthClient(accessToken) }).files.delete({ fileId: formId }).catch(() => {});
       throw err;
     }
+  }
+
+  // Without this the Form exists but students can't submit it.
+  try {
+    await publishForm(formId, accessToken);
+  } catch (err) {
+    await google.drive({ version: "v3", auth: getAuthClient(accessToken) }).files.delete({ fileId: formId }).catch(() => {});
+    throw err;
   }
 
   // Move into the specified Drive folder (course folder)
@@ -566,6 +642,8 @@ export async function pushLessonToClassroom(params: {
   /** Every deck to attach (a lesson can have several). */
   slidesUrls?: string[];
   docUrl?: string;
+  /** What the Doc is called when it has to be skipped ("student guide", "overview doc"). */
+  docLabel?: string;
   formUrl?: string;
   lessonType?: string;
   accessToken: string;
@@ -591,7 +669,7 @@ export async function pushLessonToClassroom(params: {
     if (id && !slidesIds.includes(id)) slidesIds.push(id);
   }
   const slideMaterials = slidesIds.map(id => ({ driveFile: { driveFile: { id }, shareMode: "VIEW" } }));
-  const docId = await visible(params.docUrl, "overview doc");
+  const docId = await visible(params.docUrl, params.docLabel ?? "overview doc");
   const formId = await visible(params.formUrl, "quiz form");
 
   if (itemType === "material") {
