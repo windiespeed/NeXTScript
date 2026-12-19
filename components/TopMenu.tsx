@@ -19,7 +19,6 @@ const NAV = [
   { label: "Dashboard", href: "/", icon: icon(<><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></>) },
   { label: "Courses", href: "/courses", icon: icon(<><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></>) },
   // Notes to Slides is hidden for now: decks are made from a lesson (Slides row on the lesson page).
-  { label: "Resources", href: "/resources", icon: icon(<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>) },
 ];
 
 /** Where students practise exercises. Set NEXT_PUBLIC_NEXTBOX_URL in production; local dev runs NeXTBox on port 3001. */

@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { DEFAULT_MODEL, type ClaudeModelId } from "@/lib/aiModels";
 import type { LessonInput } from "@/types/lesson";
 import type { FormQuestion } from "@/types/form";
 import { STUDENT_LEVEL_GUIDANCE } from "@/lib/studentLevel";
@@ -6,6 +7,8 @@ import { getSectionContent } from "@/lib/sections";
 import { DEFAULT_SECTIONS, BUILTIN_AI_INSTRUCTIONS, isBuiltinId, type SectionDef } from "@/types/section";
 
 interface CurriculumContext {
+  /** The Claude model to use (the instructor's preference under Profile → Advanced). */
+  model?: ClaudeModelId;
   industry?: string;
   subject?: string;
   sections?: SectionDef[];
@@ -58,7 +61,7 @@ ${sectionSchemaLines}
 }`;
 
   const message = await client.messages.create({
-    model: "claude-haiku-4-5-20251001",
+    model: ctx.model ?? (DEFAULT_MODEL.anthropic as ClaudeModelId),
     max_tokens: 16000,
     messages: [{ role: "user", content: prompt }],
   });
@@ -161,7 +164,7 @@ Return ONLY a valid JSON array with no markdown, no explanation:
 ]`;
 
   const message = await client.messages.create({
-    model: "claude-haiku-4-5-20251001",
+    model: ctx.model ?? (DEFAULT_MODEL.anthropic as ClaudeModelId),
     max_tokens: Math.max(2048, numQuestions * 300),
     messages: [{ role: "user", content: prompt }],
   });

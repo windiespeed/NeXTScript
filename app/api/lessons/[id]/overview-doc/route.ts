@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiErrors";
 import { auth } from "@/lib/auth";
 import { overviewDocSchema, readBody } from "@/lib/validation";
 import { store } from "@/lib/store";
@@ -76,8 +77,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     await store.update(id, { overviewUrl });
 
     return NextResponse.json({ url: overviewUrl });
-  } catch (err: any) {
-    const msg = err instanceof Error ? err.message : typeof err === "string" ? err : JSON.stringify(err);
-    return NextResponse.json({ error: msg }, { status: 500 });
+  } catch (err) {
+    return serverError(err, "overview doc");
   }
 }

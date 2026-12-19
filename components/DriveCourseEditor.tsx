@@ -655,13 +655,8 @@ export default function DriveCourseEditor({ driveId, onUnlink }: Props) {
   }
 
   async function handleGenerateJoinCode() {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    const code = Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-    const res = await fetch(`/api/courses/${id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ joinCode: code }),
-    });
+    // The server makes the code, so it's random and unique across courses.
+    const res = await fetch(`/api/courses/${id}/join-code`, { method: "POST" });
     if (res.ok) {
       const updated = await res.json();
       setCourse(updated);
