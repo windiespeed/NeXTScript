@@ -237,8 +237,13 @@ export default function CoursesPage() {
   }, []);
 
   async function handleDelete(id: string) {
-    if (!confirm("Delete this course? This will not delete its lessons.")) return;
-    await fetch(`/api/courses/${id}`, { method: "DELETE" });
+    if (!confirm("Delete this course? Its lessons are kept and show as unassigned. Its NeXTBox exercises and students' progress are deleted.")) return;
+    const res = await fetch(`/api/courses/${id}`, { method: "DELETE" });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      alert(data.error || "Couldn't delete the course.");
+      return;
+    }
     setCourses(prev => prev.filter(c => c.id !== id));
   }
 

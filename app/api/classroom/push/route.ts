@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { serverError } from "@/lib/apiErrors";
 import { auth } from "@/lib/auth";
 import { classroomPushSchema, readBody } from "@/lib/validation";
 import { courseStore } from "@/lib/courseStore";
@@ -86,7 +87,7 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ ok: true, pushed: results.filter(r => r.ok).length, failed: failed.length, results });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err) {
+    return serverError(err, "classroom push");
   }
 }

@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { resolveAiModel, type ClaudeModelId } from "@/lib/aiModels";
+import { serverError } from "@/lib/apiErrors";
 import { auth } from "@/lib/auth";
 import type { LessonInput } from "@/types/lesson";
 import { aiLessonSchema, readBody } from "@/lib/validation";
@@ -40,13 +42,12 @@ export async function POST(req: Request) {
 
     // Student Level and Sources come from Course Settings only, never from the lesson.
     const { studentLevel, sources } = courseAiInputs(course);
-    const result = await fillLesson(apiKey, { ...lesson, studentLevel, sources } as Partial<LessonInput>, { industry, subject, sections });
+    const result = await fillLesson(apiKey, { ...lesson, studentLevel, sources } as Partial<LessonInput>, { industry, subject, sections, model: resolveAiModel(settings.preferredAiModel, { anthropic: true, gemini: false }, ["anthropic"]) as ClaudeModelId });
     return NextResponse.json(result);
   } catch (err: any) {
     // Surface Anthropic billing/auth errors clearly
     if (err.status === 401) return NextResponse.json({ error: "Invalid Anthropic API key." }, { status: 402 });
     if (err.status === 402) return NextResponse.json({ error: "Anthropic credits exhausted. Top up your account at console.anthropic.com." }, { status: 402 });
-    const msg = err instanceof Error ? err.message : typeof err === "string" ? err : JSON.stringify(err);
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return serverError(err, "ai/lesson");
   }
 }

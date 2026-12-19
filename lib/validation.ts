@@ -190,7 +190,7 @@ export const lessonDeckSaveSchema = z.object({
 
 // ---------------------------------------------------------------------------------------------
 // Create routes, course/project patches, and the smaller write routes (re-audit R3).
-// Fields the server owns (driveFolderId/Url/Shared, studentIds, teacherId, a project's url,
+// Fields the server owns (driveFolderId/Url/Shared, studentIds, teacherId, joinCode, a project's url,
 // type and status) are left out, so the strip mode drops them.
 // ---------------------------------------------------------------------------------------------
 
@@ -277,7 +277,6 @@ const courseFields = {
   resources: z.array(courseResource).max(200),
   modules: z.array(courseModule).max(200),
   moduleId: idStr.nullish(),
-  joinCode: z.string().max(50).nullish(),
   language: language.nullish(),
   progressMode: progressMode.nullish(),
   solutionRevealAttempts: revealAttempts,
@@ -294,21 +293,8 @@ export const coursePatchSchema = z
   })
   .partial();
 
-/** PUT /api/modules/[id], the legacy alias: same as a course patch, minus collaborators. */
-export const legacyModulePatchSchema = z.object(courseFields).partial();
-
 /** POST /api/courses. Collaborators are added afterwards in Course Settings, which also shares the Drive folder. */
 export const courseCreateSchema = z.object(courseFields).partial().extend({ title: required("Title") });
-
-/** POST /api/modules, the legacy create (takes `name` or `title`). */
-export const legacyModuleCreateSchema = z.object({
-  name: label.nullish(),
-  title: label.nullish(),
-  language: language.nullish(),
-  progressMode: progressMode.nullish(),
-  solutionRevealAttempts: revealAttempts,
-  assignedConcepts: z.array(idStr).max(500).nullish(),
-});
 
 /** POST /api/lessons. The server sets status, folderUrl and errorMessage. */
 export const lessonCreateSchema = lessonPatchSchema
