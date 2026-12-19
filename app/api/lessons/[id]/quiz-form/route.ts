@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { store } from "@/lib/store";
 import { courseStore } from "@/lib/courseStore";
 import { canAccessLesson } from "@/lib/access";
-import { addFileToFolders, buildQuiz } from "@/lib/google";
+import { addFileToFolders, buildQuiz, updateQuiz } from "@/lib/google";
 import { ensureCourseFolderId, ensureLessonFolderId } from "@/lib/lessonFolders";
 import { quizFingerprint } from "@/lib/curriculum/guide";
 
@@ -12,8 +12,9 @@ export const maxDuration = 300;
 
 /**
  * Makes a Google Forms quiz from the lesson's own structured questions, with each option's
- * explanation as answer feedback. Always a new Form: an earlier one is left in Drive so its
- * responses aren't lost.
+ * explanation as answer feedback, and publishes it so students can submit it. When the lesson
+ * already has a quiz Form, that Form is updated in place, so its Classroom link and its responses
+ * stay; a new Form is made only when the old one is gone or can't be reached.
  */
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -34,14 +35,18 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 
   try {
     const course = lesson.courseId ? await courseStore.getById(lesson.courseId) : undefined;
-    // buildQuiz prefers the lesson's structured per-lesson questions over quizQuestions.
-    const formId = await buildQuiz(lesson, accessToken);
-    try {
-      const courseFolderId = course ? await ensureCourseFolderId(course, accessToken, session.user.email) : undefined;
-      const lessonFolderId = await ensureLessonFolderId(lesson, courseFolderId, accessToken);
-      await addFileToFolders(formId, [lessonFolderId], accessToken);
-    } catch {
-      // Non-fatal: the Form still exists at Drive's root.
+    // Both prefer the lesson's structured per-lesson questions over quizQuestions.
+    const existingId = lesson.generated?.quiz?.fileId;
+    const updated = existingId ? await updateQuiz(lesson, existingId, accessToken) : false;
+    const formId = updated ? existingId! : await buildQuiz(lesson, accessToken);
+    if (!updated) {
+      try {
+        const courseFolderId = course ? await ensureCourseFolderId(course, accessToken, session.user.email) : undefined;
+        const lessonFolderId = await ensureLessonFolderId(lesson, courseFolderId, accessToken);
+        await addFileToFolders(formId, [lessonFolderId], accessToken);
+      } catch {
+        // Non-fatal: the Form still exists at Drive's root.
+      }
     }
 
     const quiz = {
@@ -51,7 +56,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       createdAt: new Date().toISOString(),
     };
     await store.update(id, { generated: { ...lesson.generated, quiz } });
-    return NextResponse.json({ quiz });
+    return NextResponse.json({ quiz, updated });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Couldn't make the quiz.";
     return NextResponse.json({ error: msg }, { status: 500 });
