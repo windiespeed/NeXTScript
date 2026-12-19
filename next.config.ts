@@ -30,6 +30,17 @@ const nextConfig: NextConfig = {
       { source: "/slides/new", destination: "/ingest", permanent: false },
       { source: "/slides/:id", destination: "/lessons/:id/edit", permanent: false },
       { source: "/courses/:id/batch-slides", destination: "/courses/:id", permanent: false },
+      // Pages retired in the 2026-12 clean-up: the old "modules" names for courses, and pages nothing linked to.
+      { source: "/modules", destination: "/courses", permanent: false },
+      { source: "/modules/new", destination: "/courses/new", permanent: false },
+      { source: "/modules/:id", destination: "/courses/:id", permanent: false },
+      { source: "/modules/:id/progress", destination: "/courses/:id/progress", permanent: false },
+      { source: "/modules/:id/student", destination: "/courses/:id", permanent: false },
+      { source: "/modules/:id/concepts", destination: "/courses/:id/settings", permanent: false },
+      { source: "/settings", destination: "/profile", permanent: false },
+      { source: "/forms", destination: "/quizzes", permanent: false },
+      { source: "/concepts", destination: "/courses", permanent: false },
+      { source: "/resources", destination: "/", permanent: false },
     ];
   },
   async headers() {

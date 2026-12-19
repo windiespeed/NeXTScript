@@ -1,55 +1,48 @@
 # NeXTScript
 
-A Next.js web app that replaces the Google Apps Script curriculum builder. Create and edit lessons in the browser, then generate a full **Google Drive bundle** (Slides deck + Docs poster + Forms quiz) with one click.
+The course builder for NeXTCode courses. Instructors plan a self-paced course as **Course > Modules > Lessons**, write each lesson as structured content, and NeXTScript generates everything students use from it: the Student Guide (Google Doc), the Lesson Quiz (Google Form), the slide deck and the NeXTBox coding exercises. Students practise those exercises in [NeXTBox](https://github.com/windiespeed/NeXTBox).
 
-## What It Does
+## How a course flows
 
-- **Courses and lessons:** plan courses in modules, with lessons and their section text.
-- **Notes to Slides** (`/ingest`): paste lesson notes, and AI builds a slide deck around the course's locked section headings. Decks are previewed and edited in the browser, then exported onto the course's Google Slides template (or a built-in theme) and saved to the lesson's Drive folder.
-- **Quizzes and docs:** AI quiz drafts become Google Forms; the Overview Doc summarizes chosen decks and quizzes.
-- **Google Classroom:** push a lesson (its newest deck, docs and quizzes) to a linked Classroom course.
+1. **Course map** (`/courses/[id]/map`): set course length and study hours a week, draft modules and lessons with AI, then review the timing warnings and the Start Here page. Export the outline as a Doc, Markdown or PDF.
+2. **Lesson content**: draft lessons with AI from the course page (`/courses/[id]/draft-lessons`), edit each on its Content page, or import files (below). Structured content is the single source for every field; the older prose sections are derived from it.
+3. **Lesson page** (`/lessons/[id]`): make the Student Guide and Lesson Quiz (each shows Not made, Out of date or Up to date), the deck from the teaching blocks, and NeXTBox exercises (Draft with AI, or by hand). Updating the guide or quiz rewrites the same file, so shared links keep working. Quiz Forms are published so students can submit them.
+4. **Release and share**: release lessons to students (the public student view and NeXTBox show only released lessons), push lessons to Google Classroom (the Student Guide, Lesson Quiz and decks), and give students the course's NeXTBox join code.
+5. **Progress**: Student Progress shows NeXTBox results. A rubric criterion checked `auto` with checker `nextbox` (or `nextbox:<exercise id>`) counts those exercises as lab evidence.
 
-The older "Classic Slides" generator (template placeholders filled from a lesson's Slide Content) has been retired. Its decks and lesson data are kept, and a lesson's old Slide Content can be loaded into Notes to Slides with "Start from this lesson's content".
+Everything is meant to be visible to students: the public student view (`/courses/[id]/student`) shows the course map with outcomes, evidence, pass rules, support level, lesson outline and pace.
 
-## Quick Start
+Notes to Slides (`/ingest`) is hidden from the menu. It still opens from a lesson's deck row (`?lessonId=`).
 
-### 1. Set up Google Cloud credentials
+## Setup
 
-1. Go to [Google Cloud Console](https://console.cloud.google.com/apis/credentials)
-2. Create a project → Enable these APIs:
-   - Google Drive API
-   - Google Slides API
-   - Google Docs API
-   - Google Forms API
-3. Create an **OAuth 2.0 Client ID** (Web application)
-   - Authorized redirect URI: `http://localhost:3000/api/auth/callback/google`
-4. Copy the Client ID and Secret
+### 1. Google Cloud
 
-### 2. Configure environment variables
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), enable the Drive, Slides, Docs, Forms and Classroom APIs.
+2. Create an **OAuth 2.0 Client ID** (Web application) with the redirect URI `http://localhost:3000/api/auth/callback/google` (plus your deployed URL's, and NeXTBox's, which shares this client).
+
+### 2. Environment
 
 ```bash
 cp .env.local.example .env.local
 ```
 
-Fill in `.env.local`:
+| Variable | What it's for |
+|---|---|
+| `NEXTAUTH_SECRET`, `NEXTAUTH_URL` | Sign-in sessions (`openssl rand -base64 32`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in and Drive, Docs, Slides, Forms and Classroom access |
+| `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` | Firestore (a service account key), shared with NeXTBox |
+| `ALLOWED_EMAIL_DOMAINS` | Comma-separated email domains allowed to sign in; empty allows any Google account |
+| `SETTINGS_ENCRYPTION_KEY` | Encrypts instructors' saved AI keys. Keep it stable |
+| `NEXT_PUBLIC_NEXTBOX_URL` | NeXTBox's URL, for links to it (local dev defaults to `http://localhost:3001`) |
 
-```env
-NEXTAUTH_SECRET=<run: openssl rand -base64 32>
-NEXTAUTH_URL=http://localhost:3000
-GOOGLE_CLIENT_ID=<from Google Cloud Console>
-GOOGLE_CLIENT_SECRET=<from Google Cloud Console>
-SLIDES_TEMPLATE_ID=1jx6peIBpntdg0vsIfOzenmOs9p9-1UeWSQxPIACZXAo
-```
+AI features use each instructor's own Anthropic or Gemini key, saved under Profile. The model comes from the saved key and the preference under Profile → Advanced.
 
-> `SLIDES_TEMPLATE_ID` is pre-filled with the same template from your original Apps Script.
-
-### 3. Run the dev server
+### 3. Run
 
 ```bash
-npm run dev
+npm run dev     # http://localhost:3000
 ```
-
-Open [http://localhost:3000](http://localhost:3000).
 
 ### Preview test login (optional)
 
@@ -65,7 +58,7 @@ Then open `/api/auth/signin` on the preview, enter the secret under "Preview tes
 
 ## Importing structured lessons from files
 
-Until the lesson form has a structured editor, structured lessons are written as files and imported. One file per lesson, under `curriculum/<course>/`, either TypeScript (`export default defineLesson({ ... })`, which type-checks as you write) or JSON. The format is `LessonFileSchema` in `lib/curriculum/lessonFile.ts`; `curriculum/html-css/m02-l01-forms-and-labels.ts` is a complete example.
+Structured lessons can be edited on the lesson's Content page (`/lessons/[id]/content`), drafted with AI from the course, or written as files and imported. One file per lesson, under `curriculum/<course>/`, either TypeScript (`export default defineLesson({ ... })`, which type-checks as you write) or JSON. The format is `LessonFileSchema` in `lib/curriculum/lessonFile.ts`; `curriculum/html-css/m02-l01-forms-and-labels.ts` is a complete example.
 
 ```bash
 npm run import-lessons -- curriculum/html-css                          # check the files only
@@ -79,39 +72,24 @@ npm run import-lessons -- curriculum/html-css --course <id> --apply    # import
 - What a lesson still needs to run self-paced is printed as a warning; `--strict` makes it an error.
 - Every file is checked, and the whole import planned against the course, before anything is written.
 
-## Workflow
-
-1. **Sign in with Google** (top right) — grants Drive/Slides/Docs/Forms access
-2. Click **+ New Lesson** and fill in the sections
-3. Open **Notes to Slides**, pick the course and lesson, paste notes and click **Generate**
-4. Review and edit the deck, then **Export**. It lands in the lesson's Drive folder and is listed on the lesson page
-5. From the course page, push the lesson to Google Classroom
-
-## Project Structure
+## Project structure
 
 ```
 app/
-  page.tsx                  # Dashboard
-  courses/                  # Courses, modules, Classroom push
-  lessons/
-    page.tsx                # All lessons, grouped by course
-    new/page.tsx            # New lesson
-    [id]/page.tsx           # Lesson hub: decks, docs, quizzes, resources
-    [id]/edit/page.tsx      # Lesson section text (feeds quizzes and the Overview Doc)
-  ingest/page.tsx           # Notes to Slides
-  quizzes/                  # Quiz drafts and Google Forms
-  api/                      # Route handlers (lessons, courses, ai, deck, classroom, ...)
-
-components/
-  LessonForm.tsx            # Lesson info + section editor
-  notesToSlides/            # Notes to Slides guide
-
+  courses/[id]/             # Course page, map, settings, draft-lessons, exercises, progress, student view
+  lessons/[id]/             # Lesson hub, Content (structured editor), edit (prose sections)
+  quizzes/, ingest/         # Older quiz drafts and Notes to Slides
+  api/                      # Route handlers; every data route checks sign-in and course access
+components/                 # UI (structured/ is the lesson content editor)
 lib/
-  auth.ts                   # NextAuth config (Google scopes)
-  google.ts                 # Drive / Docs / Forms / Classroom helpers
-  deck/                     # Deck schema, layouts, and pptx / Google Slides renderers
-  store.ts                  # Firestore lesson store
-
-types/
-  lesson.ts                 # Lesson type definition
+  curriculum/               # Structured lesson schema, course map, guide, quiz, deck, AI drafting, NeXTBox evidence
+  deck/                     # Deck schema, layouts, pptx and Google Slides renderers
+  google.ts                 # Drive, Docs, Forms and Classroom helpers
+  exerciseRunner.ts, loopGuard.ts   # Copies of NeXTBox's runner, to check AI-drafted exercises
+  validation.ts             # Request schemas (zod)
+scripts/import-lessons.ts   # Structured lesson import
 ```
+
+## Checks
+
+`npx tsc --noEmit`, `npm run lint`, `npm test` and `npm run build` run in CI on every pull request.

@@ -82,14 +82,20 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
 
     await courseStore.delete(id);
 
-    // Clear courseId from all lessons that belonged to this course (owner's or any collaborator's)
+    // Lessons are kept (they show as unassigned, ready to move to another course). The course's
+    // NeXTBox data goes with it: exercises, concepts and students' progress mean nothing without it.
     const db = getDb();
-    const affected = await db.collection("lessons")
-      .where("courseId", "==", id)
-      .get();
-    if (!affected.empty) {
+    const [lessons, exercises, concepts, progress] = await Promise.all(
+      ["lessons", "exercises", "concepts", "student_progress"].map(c => db.collection(c).where("courseId", "==", id).get()),
+    );
+    const writes = [
+      ...lessons.docs.map(doc => (b: FirebaseFirestore.WriteBatch) => b.update(doc.ref, { courseId: FieldValue.delete() })),
+      ...[...exercises.docs, ...concepts.docs, ...progress.docs].map(doc => (b: FirebaseFirestore.WriteBatch) => b.delete(doc.ref)),
+    ];
+    // A batch takes at most 500 writes.
+    for (let i = 0; i < writes.length; i += 500) {
       const batch = db.batch();
-      affected.docs.forEach(doc => batch.update(doc.ref, { courseId: FieldValue.delete() }));
+      writes.slice(i, i + 500).forEach(w => w(batch));
       await batch.commit();
     }
 

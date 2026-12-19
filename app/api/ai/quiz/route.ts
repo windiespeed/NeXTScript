@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { resolveAiModel, type ClaudeModelId } from "@/lib/aiModels";
+import { serverError } from "@/lib/apiErrors";
 import { auth } from "@/lib/auth";
 import type { LessonInput } from "@/types/lesson";
 import { aiQuizSchema, readBody } from "@/lib/validation";
@@ -38,7 +40,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Please set at least 1 question." }, { status: 400 });
     // Student Level comes from Course Settings only, never from the lessons.
     const { studentLevel } = courseAiInputs(course);
-    const questions = await generateQuizQuestions(settings.anthropicKey, { ...lesson, studentLevel } as Partial<LessonInput>, { industry, subject, sections }, mc, sa);
+    const questions = await generateQuizQuestions(settings.anthropicKey, { ...lesson, studentLevel } as Partial<LessonInput>, { industry, subject, sections, model: resolveAiModel(settings.preferredAiModel, { anthropic: true, gemini: false }, ["anthropic"]) as ClaudeModelId }, mc, sa);
 
     if (questions.length === 0)
       return NextResponse.json({ error: "AI failed to generate questions. Try adding more topic detail." }, { status: 500 });
@@ -47,6 +49,6 @@ export async function POST(req: Request) {
   } catch (err: any) {
     if (err.status === 401) return NextResponse.json({ error: "Invalid Anthropic API key." }, { status: 402 });
     if (err.status === 402) return NextResponse.json({ error: "Anthropic credits exhausted. Top up your account at console.anthropic.com." }, { status: 402 });
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return serverError(err, "ai/quiz");
   }
 }
