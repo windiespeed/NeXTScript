@@ -1,0 +1,22 @@
+{
+  "name": "nextscript-video-worker",
+  "private": true,
+  "type": "module",
+  "description": "Records narrated coding demo videos for NeXTScript lessons. Runs as its own container (see README).",
+  "scripts": {
+    "build": "esbuild stage/react-entry.js --bundle --minify --define:process.env.NODE_ENV='\"production\"' --outfile=stage/react-bundle.js",
+    "start": "node server.mjs",
+    "render": "node cli.mjs"
+  },
+  "dependencies": {
+    "@babel/standalone": "7.28.4",
+    "monaco-editor": "0.58.0",
+    "playwright": "1.63.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.10"
+  },
+  "engines": { "node": ">=22" }
+}

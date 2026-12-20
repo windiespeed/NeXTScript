@@ -1,0 +1,14 @@
+{
+  "title": "Looping with for",
+  "learn": "Repeat code with a for loop and watch each pass in the console.",
+  "course": "JavaScript",
+  "lesson": "Loops",
+  "stage": "console",
+  "language": "javascript",
+  "fileName": "loop.js",
+  "segments": [
+    { "say": "Let's repeat some code with a for loop." },
+    { "say": "The loop starts i at one, keeps going while i is three or less, and adds one each time.", "type": "for (let i = 1; i <= 3; i++) {\n" },
+    { "say": "Each time through, we log the value of i. Then we close the loop, and the console shows one, two, three.", "type": "  console.log(\"Pass\", i);\n}\n" }
+  ]
+}

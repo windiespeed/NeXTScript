@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<!-- The running app for the "react" stage. stage.html compiles App.jsx and calls run(compiledCode). -->
+<style>
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#f5f6fa;color:#1b1d2a;display:flex;justify-content:center;padding:60px 24px}
+  button{font-size:20px;padding:10px 24px;margin:4px;border:0;border-radius:10px;background:#0cc0df;color:#fff;font-weight:700;cursor:pointer}
+  button:active{transform:scale(.96)}
+  input,select,textarea{font-size:18px;padding:8px 12px;border:1px solid #ccd;border-radius:8px}
+  .card{background:#fff;border-radius:16px;box-shadow:0 6px 24px rgba(0,0,0,.08);padding:36px 48px;text-align:center}
+</style>
+<script src="/stage/react-bundle.js"></script></head>
+<body><div id="root"></div>
+<script>
+  const root = ReactDOMClient.createRoot(document.getElementById("root"));
+  const mods = { react: React, "react-dom/client": ReactDOMClient, "react/jsx-runtime": JSXRuntime };
+  window.run = code => {
+    const module = { exports: {} };
+    new Function("require", "module", "exports", code)(n => mods[n] || {}, module, module.exports);
+    const App = module.exports.default;
+    if (typeof App === "function") root.render(React.createElement(App));
+  };
+</script></body></html>

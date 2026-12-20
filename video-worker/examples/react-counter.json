@@ -1,0 +1,44 @@
+{
+  "title": "Your first component with useState",
+  "learn": "Build a counter component and use the useState hook to remember a value.",
+  "course": "React",
+  "lesson": "Components and state",
+  "stage": "react",
+  "language": "jsx",
+  "fileName": "App.jsx",
+  "segments": [
+    {
+      "say": "Welcome! In this lesson, you'll build your first React component: a counter that remembers how many times it's been clicked. The code editor is on the left, and the live app is on the right."
+    },
+    {
+      "say": "First, we import useState from React. useState is a hook. It lets a component remember a value between renders.",
+      "type": "import { useState } from \"react\";\n\n"
+    },
+    {
+      "say": "A component is just a JavaScript function that returns what should appear on the screen. Component names always start with a capital letter.",
+      "type": "export default function App() {\n"
+    },
+    {
+      "say": "Inside, we call useState with a starting value of zero. It gives back two things: the current value, called count, and a function that changes it, called setCount.",
+      "type": "  const [count, setCount] = useState(0);\n\n"
+    },
+    {
+      "say": "Now we return JSX. It looks like HTML, but the curly braces let us drop a JavaScript value, like count, right into the page. Notice we write className instead of class.",
+      "type": "  return (\n    <div className=\"card\">\n      <h1>Clicks: {count}</h1>\n"
+    },
+    {
+      "say": "Next, a button. When it's clicked, onClick calls setCount with count plus one. Then we close the div, the return, and the function. And there's our app!",
+      "type": "      <button onClick={() => setCount(count + 1)}>\n        Add one\n      </button>\n    </div>\n  );\n}\n"
+    },
+    {
+      "say": "Let's try it. Each click calls setCount, and React redraws the component with the new number. We never changed the page directly. We only changed the state.",
+      "click": {
+        "selector": "button",
+        "times": 4
+      }
+    },
+    {
+      "say": "That's your first component with state. Now it's your turn. Add a second button that subtracts one, and a reset button that sets the count back to zero."
+    }
+  ]
+}

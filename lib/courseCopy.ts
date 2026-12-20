@@ -13,6 +13,7 @@ import type { SavedProject } from "@/types/project";
 import type { Concept } from "@/types/concept";
 import type { Exercise } from "@/types/exercise";
 import { guideFingerprint, quizFingerprint } from "@/lib/curriculum/guide";
+import type { DemoVideo } from "@/lib/curriculum/demoVideo";
 
 export interface CourseBundle {
   course: Course;
@@ -136,8 +137,18 @@ export function buildCourseCopy(b: CourseBundle, o: CopyOptions): CourseBundle {
     if (generated?.quiz && l.generated?.quiz?.fingerprint === quizFingerprint(l)) {
       generated.quiz = { ...generated.quiz, fingerprint: quizFingerprint(copy) };
     }
+    // Demo videos carry over with their copied Drive files. A render still running belongs to the
+    // original lesson (its worker reports there), so the copy just keeps what was there before it.
+    const demoVideos = copy.demoVideos
+      ? Object.fromEntries(Object.entries(copy.demoVideos).map(([blockId, dv]): [string, DemoVideo] => {
+          if (dv.status !== "rendering") return [blockId, dv];
+          const { jobId: _job, startedAt: _started, renderingFingerprint: _fp, ...rest } = dv;
+          return [blockId, { ...rest, status: dv.fileId ? "ready" : "draft" }];
+        }))
+      : undefined;
     return withoutUndefined<Lesson>({
       ...copy,
+      demoVideos,
       id: id(l.id),
       userId: o.actor,
       courseId: course.id,

@@ -7,6 +7,8 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Override default ignores of eslint-config-next.
   globalIgnores([
+    // The video worker is its own Node service with its own package.json (see video-worker/README.md).
+    "video-worker/**",
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",

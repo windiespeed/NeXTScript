@@ -2,6 +2,7 @@ import type { FormQuestion } from "./form";
 import type { PresentationAST } from "./slideAst";
 import type { DeckContent } from "@/lib/deck/schema";
 import type { StructuredLesson } from "@/lib/curriculum/schema";
+import type { DemoVideo } from "@/lib/curriculum/demoVideo";
 import type { LessonStatus, RequiredDoc } from "@/lib/lessonStatus";
 
 export interface LessonResource {
@@ -117,6 +118,9 @@ export interface Lesson {
     guide?: GeneratedOutput;
     quiz?: GeneratedOutput;
   };
+
+  /** Narrated coding demo videos, keyed by the code block's id (lib/curriculum/demoVideo.ts). Server-written only. */
+  demoVideos?: Record<string, DemoVideo>;
 }
 
 /** A Drive file made from a lesson's structured content. */

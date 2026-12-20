@@ -1,0 +1,27 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<!-- The title card: the video's first seconds and its thumbnail. render.mjs calls fill(spec). -->
+<style>
+  html,body{margin:0;width:1920px;height:1080px;background:#08090f;color:#eaecff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+  .glow{position:absolute;inset:0;background:radial-gradient(900px 600px at 85% 15%,rgba(12,192,223,.22),transparent 60%),radial-gradient(800px 600px at 10% 95%,rgba(129,140,248,.20),transparent 60%)}
+  .wrap{position:absolute;inset:0;padding:120px 140px;display:flex;flex-direction:column}
+  .brand{font-weight:800;color:#0cc0df;letter-spacing:2px;font-size:30px}
+  .chip{display:inline-block;margin-top:70px;align-self:flex-start;padding:10px 22px;border-radius:999px;background:rgba(12,192,223,.18);color:#0cc0df;font-size:28px;font-weight:700}
+  h1{font-size:104px;line-height:1.05;margin:34px 0 0;font-weight:800;max-width:1550px}
+  h1.long{font-size:80px}
+  .learn{font-size:40px;line-height:1.35;color:rgba(234,236,255,.8);margin-top:36px;max-width:1400px}
+  .foot{margin-top:auto;display:flex;gap:60px;font-size:30px;border-top:1px solid rgba(255,255,255,.12);padding-top:36px}
+  .foot b{display:block;font-size:20px;letter-spacing:2px;text-transform:uppercase;color:rgba(234,236,255,.55);margin-bottom:8px;font-weight:600}
+  .hidden{display:none}
+</style></head><body><div class="glow"></div><div class="wrap">
+  <div class="brand">NeXTBox</div>
+  <div class="chip">Coding demo</div>
+  <h1 id="title"></h1>
+  <div class="learn" id="learn"></div>
+  <div class="foot"><div id="courseBox"><b>Course</b><span id="course"></span></div><div><b>Lesson</b><span id="lesson"></span></div></div>
+</div><script>
+  window.fill = d => {
+    for (const k of ["title", "learn", "course", "lesson"]) document.getElementById(k).textContent = d[k] || "";
+    if (!d.course) document.getElementById("courseBox").classList.add("hidden");
+    if ((d.title || "").length > 40) document.getElementById("title").classList.add("long");
+  };
+</script></body></html>
