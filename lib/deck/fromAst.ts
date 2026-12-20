@@ -4,7 +4,8 @@
  * (render/googleSlides.ts) that learns the template's look.
  *
  * The AST has no length limits, so long lists are split across continuation slides rather than
- * squeezed onto one. Text is passed through as written; the layouts shrink it to fit.
+ * squeezed onto one. Text is passed through as written, never cut: the layouts wrap and shrink it
+ * to fit, and table rows and cards move to a continuation slide when they would overflow.
  *
  * Every slide carries its section label (the small line above the title), its speaker notes and
  * takeaway line, and the lesson title as its footer. This is also what the Notes to Slides preview
@@ -14,6 +15,7 @@
 import type { PresentationAST, SlideNode } from "@/types/slideAst";
 import { CODE_OUTPUT_OVERHEAD, LIMITS } from "./schema";
 import type { DeckContent, DeckSlide } from "./schema";
+import { layoutSlide } from "./layout/registry";
 
 const clean = (items: (string | undefined)[] | undefined) => (items ?? []).map(s => s?.trim() ?? "").filter(Boolean);
 
@@ -27,6 +29,30 @@ function chunks<T>(items: T[], size: number, slack = 1): T[][] {
   const per = Math.ceil(items.length / parts);
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += per) out.push(items.slice(i, i + per));
+  return out;
+}
+
+/** True when every text box on the slide fits at or above its smallest allowed size. */
+const fits = (slide: DeckSlide) => !layoutSlide(slide).warnings.some(w => w.severity === "overflow");
+
+/**
+ * Packs items onto as few slides as fit: at most `size` per slide, and fewer when the text is long
+ * enough that the layout would overflow even at its smallest font. `make(part, i)` builds the slide
+ * for part `i`. A single item always gets a slide of its own, fitting or not.
+ */
+function packToFit<T>(items: T[], size: number, make: (part: T[], i: number) => DeckSlide): T[][] {
+  const out: T[][] = [];
+  let part: T[] = [];
+  for (const item of items) {
+    const next = [...part, item];
+    if (part.length && (next.length > size || !fits(make(next, out.length)))) {
+      out.push(part);
+      part = [item];
+    } else {
+      part = next;
+    }
+  }
+  if (part.length) out.push(part);
   return out;
 }
 
@@ -119,24 +145,31 @@ function convertBody(slide: SlideNode, id: string): DeckSlide[] {
       const cards = slide.cards
         .map(c => ({
           ...(c.tag?.trim() ? { tag: cap(c.tag, LIMITS.cards.tag) } : {}),
-          heading: cap(c.heading || "—", LIMITS.cards.heading),
-          body: cap(c.body || "—", LIMITS.cards.body),
+          heading: c.heading?.trim() || "—",
+          body: c.body?.trim() || "—",
         }))
         .filter(c => c.heading !== "—" || c.body !== "—");
       if (cards.length < 2) {
         return [{ ...base, id, type: "concept", title, bullets: cards.length ? cards.map(c => `${c.heading}: ${c.body}`) : ["—"] }];
       }
-      return chunks(cards, LIMITS.cards.cards, 0).map((part, i) => ({ ...base, id: i ? `${id}-${i}` : id, type: "cards" as const, title: cont(title, i), cards: part }));
+      // Text is kept whole; long cards move to another slide instead of being cut.
+      const make = (part: typeof cards, i: number): DeckSlide => ({ ...base, id: i ? `${id}-${i}` : id, type: "cards", title: cont(title, i), cards: part, ...(i === 0 && slide.takeaway?.trim() ? { takeaway: slide.takeaway.trim() } : {}) });
+      return chunks(cards, LIMITS.cards.cards, 0)
+        .flatMap(group => packToFit(group, LIMITS.cards.cards, make))
+        .map((part, i) => ({ ...base, id: i ? `${id}-${i}` : id, type: "cards" as const, title: cont(title, i), cards: part }));
     }
     case "table": {
-      const columns = (slide.columns ?? []).slice(0, LIMITS.table.columns).map(c => cap(c ?? "", LIMITS.table.cell));
+      // Cells are kept whole: the table layout wraps them and shrinks the font, and rows move to a
+      // continuation slide only when they would overflow even at the smallest size.
+      const columns = (slide.columns ?? []).slice(0, LIMITS.table.columns).map(c => c?.trim() ?? "");
       const rows = (slide.rows ?? [])
-        .map(r => columns.map((_, c) => cap(r?.[c] ?? "", LIMITS.table.cell)))
+        .map(r => columns.map((_, c) => r?.[c]?.trim() ?? ""))
         .filter(r => r.some(Boolean));
       if (columns.length < LIMITS.table.minColumns || !columns.some(Boolean) || !rows.length) {
         return [{ ...base, id, type: "concept", title, bullets: rows.length ? rows.map(r => r.filter(Boolean).join(" · ")) : ["—"] }];
       }
-      return chunks(rows, LIMITS.table.rows, 0).map((part, i) => ({ ...base, id: i ? `${id}-${i}` : id, type: "table" as const, title: cont(title, i), columns, rows: part }));
+      const make = (part: string[][], i: number): DeckSlide => ({ ...base, id: i ? `${id}-${i}` : id, type: "table", title: cont(title, i), columns, rows: part, ...(i === 0 && slide.takeaway?.trim() ? { takeaway: slide.takeaway.trim() } : {}) });
+      return chunks(rows, LIMITS.table.rows, 0).flatMap(group => packToFit(group, LIMITS.table.rows, make)).map((part, i) => ({ ...base, id: i ? `${id}-${i}` : id, type: "table" as const, title: cont(title, i), columns, rows: part }));
     }
     case "callout":
       return [{
