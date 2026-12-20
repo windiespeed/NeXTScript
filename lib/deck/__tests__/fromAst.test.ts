@@ -93,4 +93,27 @@ describe("astToDeck: labels, notes, takeaways and the new layouts", () => {
     expect(parts[1]).toMatchObject({ output: ["1", "2"] });
     expect(layoutDeck(long).slides.flatMap(s => s.warnings).filter(w => w.severity === "overflow")).toEqual([]);
   });
+
+  it("keeps table cells whole instead of cutting them at a character count", () => {
+    const rows = [
+      ["index.html.txt or index.txt", "index.html", "Only the .html ending tells the browser to show it as a page."],
+      ["My Page.html (capitals, spaces)", "index.html", "Plain lowercase names avoid surprises; sites look for index.html first."],
+      ["Typing HTML in Word or Google Docs", "Typing it in a code editor", "Word processors add hidden formatting that breaks code."],
+    ];
+    const out = astToDeck({ ...ast, slides: [{ id: "t", type: "table", title: "Name the file correctly", columns: ["✗ Not this", "✓ This", "Why"], rows }] });
+    const tables = out.slides.filter(s => s.type === "table");
+    expect(tables).toHaveLength(1);
+    expect(tables[0]).toMatchObject({ rows });
+    expect(layoutDeck(out).slides.flatMap(s => s.warnings).filter(w => w.severity === "overflow")).toEqual([]);
+  });
+
+  it("moves rows to a continuation slide only when the text would overflow", () => {
+    const long = "This sentence is long on purpose so the cell has to wrap onto several lines at any size. ".repeat(8).trim();
+    const rows = Array.from({ length: 5 }, (_, i) => [`Row ${i + 1}`, long]);
+    const out = astToDeck({ ...ast, slides: [{ id: "t", type: "table", title: "Long", columns: ["Name", "Detail"], rows }] });
+    const tables = out.slides.filter(s => s.type === "table");
+    expect(tables.length).toBeGreaterThan(1);
+    expect(tables.flatMap(s => (s.type === "table" ? s.rows : []))).toEqual(rows);
+    expect(layoutDeck(out).slides.flatMap(s => s.warnings).filter(w => w.severity === "overflow")).toEqual([]);
+  });
 });
