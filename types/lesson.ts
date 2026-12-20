@@ -2,6 +2,7 @@ import type { FormQuestion } from "./form";
 import type { PresentationAST } from "./slideAst";
 import type { DeckContent } from "@/lib/deck/schema";
 import type { StructuredLesson } from "@/lib/curriculum/schema";
+import type { LessonStatus, RequiredDoc } from "@/lib/lessonStatus";
 
 export interface LessonResource {
   id: string;
@@ -41,7 +42,11 @@ export interface Lesson {
   topics: string;
   deadline: string;
   tag: string;               // short custom label shown next to the due date on cards
-  status: "draft" | "generating" | "regenerating" | "done" | "error";
+  /** Worked out from the lesson's documents on every read (lib/lessonStatus.ts), never set by hand:
+   * Draft = none of its required documents made, In progress = some, Done = all. */
+  status: LessonStatus;
+  /** The required documents behind `status`, and which exist. Added by the API on read. */
+  requiredDocs?: RequiredDoc[];
   folderUrl?: string;
   errorMessage?: string;
   createdAt: string;
@@ -122,5 +127,5 @@ export interface GeneratedOutput {
 
 export type LessonInput = Omit<
   Lesson,
-  "id" | "userId" | "status" | "folderUrl" | "errorMessage" | "createdAt" | "updatedAt"
+  "id" | "userId" | "status" | "requiredDocs" | "folderUrl" | "errorMessage" | "createdAt" | "updatedAt"
 >;

@@ -6,13 +6,12 @@ import Link from "next/link";
 import type { Lesson } from "@/types/lesson";
 import type { Course } from "@/types/course";
 import type { SavedProject } from "@/types/project";
+import { docsSummary } from "@/lib/lessonStatus";
 
 const STATUS_COLOR: Record<Lesson["status"], { bg: string; text: string; label: string }> = {
-  draft:        { bg: "var(--bg-card-hover)",  text: "var(--text-muted)", label: "Draft" },
-  generating:   { bg: "rgba(255,140,74,0.12)", text: "var(--warning-text)",           label: "Generating…" },
-  regenerating: { bg: "rgba(12,192,223,0.12)", text: "var(--accent-text)",           label: "Regenerating…" },
-  done:         { bg: "rgba(45,212,160,0.12)", text: "var(--success-text)",           label: "Done" },
-  error:        { bg: "rgba(239,68,68,0.12)",  text: "#ef4444",           label: "Error" },
+  draft:       { bg: "var(--bg-card-hover)",  text: "var(--text-muted)",   label: "Draft" },
+  in_progress: { bg: "rgba(255,140,74,0.12)", text: "var(--warning-text)", label: "In progress" },
+  done:        { bg: "rgba(45,212,160,0.12)", text: "var(--success-text)", label: "Done" },
 };
 
 function fmt(iso: string) {
@@ -35,7 +34,7 @@ function LessonCard({
   onAssign: (lessonId: string, courseId: string | null) => void;
 }) {
   const course = courses.find(c => c.id === lesson.courseId);
-  const s = STATUS_COLOR[lesson.status];
+  const s = STATUS_COLOR[lesson.status] ?? STATUS_COLOR.draft;
 
   return (
     <div
@@ -61,7 +60,7 @@ function LessonCard({
               {deckCount} deck{deckCount !== 1 ? "s" : ""}
             </span>
           )}
-          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: s.bg, color: s.text }}>
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full" style={{ background: s.bg, color: s.text }} title={docsSummary(lesson.requiredDocs)}>
             {s.label}
           </span>
         </div>
@@ -142,7 +141,7 @@ export default function LessonsPage() {
   const [projects, setProjects] = useState<SavedProject[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterCourse, setFilterCourse] = useState("all");
-  const [filterStatus, setFilterStatus] = useState<"all" | "draft" | "done">("all");
+  const [filterStatus, setFilterStatus] = useState<"all" | "draft" | "in_progress" | "done">("all");
   const [assigningLessonId, setAssigningLessonId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -163,8 +162,7 @@ export default function LessonsPage() {
 
   // Apply status filter
   const statusFiltered = lessons.filter(l => {
-    if (filterStatus === "draft" && l.status !== "draft") return false;
-    if (filterStatus === "done" && l.status !== "done") return false;
+    if (filterStatus !== "all" && l.status !== filterStatus) return false;
     return true;
   });
 
@@ -256,7 +254,7 @@ export default function LessonsPage() {
       {/* Filter pills */}
       {!loading && (
         <div className="flex flex-wrap gap-2">
-          {(["all", "draft", "done"] as const).map(f => (
+          {(["all", "draft", "in_progress", "done"] as const).map(f => (
             <button
               key={f}
               onClick={() => setFilterStatus(f)}
@@ -265,7 +263,7 @@ export default function LessonsPage() {
                 ? { background: "#0cc0df", color: "#0a0b13" }
                 : { background: "var(--bg-card-hover)", color: "var(--text-secondary)", border: "1px solid var(--border)" }}
             >
-              {f === "all" ? "All" : f === "draft" ? "Draft" : "Done"}
+              {f === "all" ? "All" : STATUS_COLOR[f].label}
             </button>
           ))}
 

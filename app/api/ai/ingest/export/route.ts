@@ -158,8 +158,8 @@ export async function POST(req: Request) {
       );
     }
 
-    // status "done" is what the dashboard and lesson lists count as generated.
-    if (lessonId) await store.update(lessonId, { status: "done", selectedTheme: themeId });
+    // The lesson's status follows from its documents (lib/lessonStatus.ts), so only the theme is saved.
+    if (lessonId) await store.update(lessonId, { selectedTheme: themeId });
 
     return NextResponse.json({ url, ast: finalAst, deckId: deck?.id });
   } catch (err) {

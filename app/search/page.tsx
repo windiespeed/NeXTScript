@@ -4,14 +4,8 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import type { SearchResults } from "@/lib/search";
+import { STATUS_LABEL } from "@/lib/lessonStatus";
 
-const STATUS_LABEL: Record<string, string> = {
-  draft: "Draft",
-  generating: "Generating",
-  regenerating: "Regenerating",
-  done: "Generated",
-  error: "Error",
-};
 
 function Pill({ children }: { children: React.ReactNode }) {
   return (
@@ -125,7 +119,7 @@ function Results() {
                     <p className="font-semibold text-sm leading-snug min-w-0 break-words" style={{ color: "var(--text-primary)" }}>{l.title || "Untitled lesson"}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {l.courseTitle && <Pill>{l.courseTitle}</Pill>}
-                      <Pill>{STATUS_LABEL[l.status] ?? l.status}</Pill>
+                      <Pill>{STATUS_LABEL[l.status] ?? "Draft"}</Pill>
                     </div>
                   </div>
                   {l.subtitle && (

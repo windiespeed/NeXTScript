@@ -5,6 +5,7 @@ import { courseStore } from "@/lib/courseStore";
 import { canAccessCourse } from "@/lib/access";
 import type { LessonInput } from "@/types/lesson";
 import { serverError } from "@/lib/apiErrors";
+import { withDocStatus } from "@/lib/lessonStatusServer";
 import { lessonCreateSchema, readBody } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -21,11 +22,11 @@ export async function GET(req: Request) {
       if (!course) return NextResponse.json({ error: "Course not found." }, { status: 404 });
       if (!canAccessCourse(course, session.user.email)) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
       const lessons = await store.getAllByCourse(courseId);
-      return NextResponse.json(lessons);
+      return NextResponse.json(await withDocStatus(lessons));
     }
 
     const lessons = await store.getAll(session.user.email);
-    return NextResponse.json(lessons);
+    return NextResponse.json(await withDocStatus(lessons));
   } catch (err) {
     return serverError(err);
   }

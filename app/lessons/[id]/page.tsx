@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react";
 import Link from "next/link";
 import type { Lesson, LessonResource } from "@/types/lesson";
 import type { SavedProject } from "@/types/project";
+import { requiredDocs, statusFromDocs, docsSummary, type LessonStatus } from "@/lib/lessonStatus";
 import type { Course, CourseModule } from "@/types/course";
 import Dialog from "@/components/ui/Dialog";
 import { guideFingerprint, quizFingerprint } from "@/lib/curriculum/guide";
@@ -464,7 +465,9 @@ export default function LessonHubPage() {
   const fmtDateTime = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   // A date-only deadline ("2026-11-20") is parsed as local midnight so it doesn't shift a day.
   const dueLabel = lesson.deadline ? fmtDate(/^\d{4}-\d{2}-\d{2}$/.test(lesson.deadline) ? `${lesson.deadline}T00:00:00` : lesson.deadline) : "";
-  const statusBadge = STATUS_BADGE[lesson.status] ?? STATUS_BADGE.draft;
+  // Worked out here too (not only by the API), so making a document on this page updates it at once.
+  const docs = requiredDocs(lesson, projects);
+  const statusBadge = STATUS_BADGE[statusFromDocs(docs)];
   const canPublish = !!lesson.courseId && !!course?.googleClassroomId;
   const hasSlides = decks.length > 0;
   const hasBlocks = !!lesson.structured?.blocks?.length;
@@ -565,7 +568,7 @@ export default function LessonHubPage() {
             <h1 className="text-2xl font-bold leading-snug" style={{ color: "var(--text-primary)" }}>{lesson.title}</h1>
             {lesson.subtitle && <p className="text-sm mt-0.5" style={{ color: "var(--text-secondary)" }}>{lesson.subtitle}</p>}
             <div className="flex flex-wrap items-center gap-1.5 mt-3">
-              <Badge label={statusBadge.label} color={statusBadge.color} />
+              <span title={docsSummary(docs)}><Badge label={statusBadge.label} color={statusBadge.color} /></span>
               {lesson.lessonType && <Badge label={lesson.lessonType} color={typeColors.text} bg={typeColors.bg} capitalize />}
               {lesson.released && <Badge label="Released in NeXTBox" color="var(--success-text)" bg="rgba(45,212,160,0.12)" />}
               {lesson.publishedToClassroom && <Badge label="Published to Classroom" color="var(--accent-text)" bg="rgba(12,192,223,0.10)" />}
@@ -1165,12 +1168,10 @@ export default function LessonHubPage() {
 
 // ── Helper components ─────────────────────────────────────────────────────────
 
-const STATUS_BADGE: Record<string, { label: string; color: string }> = {
-  draft:        { label: "Draft",        color: "var(--text-muted)" },
-  generating:   { label: "Generating",   color: "var(--warning-text)" },
-  regenerating: { label: "Regenerating", color: "var(--warning-text)" },
-  done:         { label: "Done",         color: "var(--brand-navy)" },
-  error:        { label: "Error",        color: "var(--danger-text)" },
+const STATUS_BADGE: Record<LessonStatus, { label: string; color: string }> = {
+  draft:       { label: "Draft",       color: "var(--text-muted)" },
+  in_progress: { label: "In progress", color: "var(--warning-text)" },
+  done:        { label: "Done",        color: "var(--brand-navy)" },
 };
 
 const primaryBtn = "inline-flex items-center rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 whitespace-nowrap";

@@ -6,6 +6,7 @@ import { canAccessLesson, canAccessCourseId } from "@/lib/access";
 import type { Lesson } from "@/types/lesson";
 import { lessonPatchSchema, parsePatch } from "@/lib/validation";
 import { serverError } from "@/lib/apiErrors";
+import { withDocStatusOne } from "@/lib/lessonStatusServer";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
     const lesson = await store.getById(id);
     if (!lesson) return NextResponse.json({ error: "Not found." }, { status: 404 });
     if (!(await canAccessLesson(lesson, session.user.email))) return NextResponse.json({ error: "Forbidden." }, { status: 403 });
-    return NextResponse.json(lesson);
+    return NextResponse.json(await withDocStatusOne(lesson));
   } catch (err) {
     return serverError(err);
   }
@@ -45,7 +46,7 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
       }
     }
     const updated = await store.update(id, body);
-    return NextResponse.json(updated);
+    return NextResponse.json(updated ? await withDocStatusOne(updated) : updated);
   } catch (err) {
     return serverError(err);
   }

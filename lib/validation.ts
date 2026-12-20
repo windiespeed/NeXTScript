@@ -29,7 +29,6 @@ export const lessonPatchSchema = z.object({
   topics: str,
   deadline: shortStr,
   tag: shortStr,
-  status: z.enum(["draft", "generating", "regenerating", "done", "error"]).nullish(),
   folderUrl: shortStr,
   errorMessage: str,
   overview: str,
@@ -296,9 +295,9 @@ export const coursePatchSchema = z
 /** POST /api/courses. Collaborators are added afterwards in Course Settings, which also shares the Drive folder. */
 export const courseCreateSchema = z.object(courseFields).partial().extend({ title: required("Title") });
 
-/** POST /api/lessons. The server sets status, folderUrl and errorMessage. */
+/** POST /api/lessons. The server sets folderUrl and errorMessage; status comes from the lesson's documents. */
 export const lessonCreateSchema = lessonPatchSchema
-  .omit({ status: true, folderUrl: true, errorMessage: true })
+  .omit({ folderUrl: true, errorMessage: true })
   .extend({ title: required("Title"), courseId: required("Course", 200) });
 
 /** POST /api/exercises. */

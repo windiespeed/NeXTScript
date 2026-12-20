@@ -4,6 +4,7 @@ import { store } from "@/lib/store";
 import { courseStore } from "@/lib/courseStore";
 import { serverError } from "@/lib/apiErrors";
 import { searchAll } from "@/lib/search";
+import { withDocStatus } from "@/lib/lessonStatusServer";
 import type { Lesson } from "@/types/lesson";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,11 @@ export async function GET(req: Request) {
     const lessons = new Map<string, Lesson>();
     for (const l of [...own, ...perCourse.flat()]) lessons.set(l.id, l);
 
-    return NextResponse.json(searchAll(q, courses, [...lessons.values()]));
+    // Work out the status (from the lesson's documents) only for the lessons that matched.
+    const results = searchAll(q, courses, [...lessons.values()]);
+    const hits = await withDocStatus(results.lessons.map(h => lessons.get(h.id)).filter((l): l is Lesson => !!l));
+    const statusOf = new Map(hits.map(l => [l.id, l.status]));
+    return NextResponse.json({ ...results, lessons: results.lessons.map(h => ({ ...h, status: statusOf.get(h.id) ?? h.status })) });
   } catch (err) {
     return serverError(err);
   }
