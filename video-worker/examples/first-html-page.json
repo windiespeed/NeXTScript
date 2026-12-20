@@ -1,0 +1,41 @@
+{
+  "title": "Your first HTML page",
+  "learn": "Write the basic structure every web page needs, and see it appear in the browser.",
+  "course": "HTML & CSS",
+  "lesson": "Set up an editor and open your first page",
+  "stage": "html",
+  "language": "html",
+  "fileName": "index.html",
+  "segments": [
+    {
+      "say": "Welcome! In this lesson, you'll write your very first web page. On the left is the code editor. On the right is a live preview that shows what the browser will display."
+    },
+    {
+      "say": "Every HTML page starts with a doctype. It tells the browser that this is a modern HTML document.",
+      "type": "<!DOCTYPE html>\n"
+    },
+    {
+      "say": "Next comes the html element. Everything on the page goes inside it. The lang attribute tells the browser the page is in English.",
+      "type": "<html lang=\"en\">\n"
+    },
+    {
+      "say": "The head holds information about the page that visitors don't see on the page itself. The title is the text that shows up on the browser tab.",
+      "type": "  <head>\n    <title>My First Page</title>\n  </head>\n"
+    },
+    {
+      "say": "The body holds everything visitors actually see. Let's add a main heading with an h1 tag. Keep an eye on the preview.",
+      "type": "  <body>\n    <h1>Hello, world!</h1>\n"
+    },
+    {
+      "say": "There it is! Now let's add a paragraph with the p tag. Notice that every opening tag has a matching closing tag, with a slash in front of the name.",
+      "type": "    <p>This is my first web page.</p>\n"
+    },
+    {
+      "say": "Finally, we close the body and the html elements, in the reverse order we opened them.",
+      "type": "  </body>\n</html>\n"
+    },
+    {
+      "say": "And that's it. You just built your first HTML page! Now it's your turn. Change the heading to your own name, and add a second paragraph about yourself."
+    }
+  ]
+}

@@ -95,3 +95,28 @@ describe("buildCourseCopy", () => {
     }
   });
 });
+
+describe("buildCourseCopy: demo videos", () => {
+  const VIDEO = "1ViDeOAbCdEfGhIjKlMnOpQrStUvWx11";
+  const THUMB = "1ThUmBAbCdEfGhIjKlMnOpQrStUvWx22";
+  const b = bundle();
+  const dv = { script: { learn: "x", segments: [] }, fingerprint: "f", updatedAt: "x" };
+  b.lessons[0].demoVideos = {
+    made: { ...dv, status: "ready", fileId: VIDEO, url: `https://drive.google.com/file/d/${VIDEO}/view`, thumbnailUrl: `https://drive.google.com/file/d/${THUMB}/view`, renderedFingerprint: "f" },
+    running: { ...dv, status: "rendering", jobId: "job-1", startedAt: "x", renderingFingerprint: "f" },
+  } as unknown as Lesson["demoVideos"];
+  const ids = new Map<string, string>([[VIDEO, "NEWVIDEO"], [THUMB, "NEWTHUMB"]]);
+  for (const id of recordIdsIn(b)) ids.set(id, `new-${id}`);
+  const copy = buildCourseCopy(b, { ids, actor: "me@x.org", now: "2026-12-20", joinCode: "XYZ789", title: "Copy" });
+
+  it("points made videos at the copied Drive files", () => {
+    const made = copy.lessons[0].demoVideos!.made;
+    expect(made).toMatchObject({ status: "ready", fileId: "NEWVIDEO", url: "https://drive.google.com/file/d/NEWVIDEO/view", thumbnailUrl: "https://drive.google.com/file/d/NEWTHUMB/view" });
+  });
+
+  it("doesn't carry over a render still running on the original", () => {
+    const running = copy.lessons[0].demoVideos!.running;
+    expect(running.status).toBe("draft");
+    expect(running.jobId).toBeUndefined();
+  });
+});

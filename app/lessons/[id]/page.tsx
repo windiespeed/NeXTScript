@@ -1,7 +1,8 @@
 "use client";
 
 import LessonExercises from "@/components/LessonExercises";
-import { useEffect, useState } from "react";
+import LessonDemoVideos from "@/components/LessonDemoVideos";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
@@ -52,6 +53,10 @@ export default function LessonHubPage() {
   const router = useRouter();
 
   const [lesson, setLesson] = useState<Lesson | null>(null);
+  // Stable, so the Demo Videos row's polling effect doesn't restart on every render.
+  const setDemoVideos = useCallback((demoVideos: Lesson["demoVideos"]) => {
+    setLesson(prev => (prev ? { ...prev, demoVideos } : prev));
+  }, []);
   const [projects, setProjects] = useState<SavedProject[]>([]);
   const [course, setCourse] = useState<Course | null>(null);
   const [courseModules, setCourseModules] = useState<CourseModule[]>([]);
@@ -1007,6 +1012,9 @@ export default function LessonHubPage() {
               })()}
               {outputError && <p role="alert" className="text-xs py-2" style={{ color: "var(--danger-text)" }}>{outputError}</p>}
               {lesson.courseId && <LessonExercises courseId={lesson.courseId} lessonId={id} rubric={lesson.structured?.lab?.rubric} />}
+              {lesson.structured?.blocks?.some(b => b.type === "code") && (
+                <LessonDemoVideos lesson={lesson} onChange={setDemoVideos} />
+              )}
 
               {/* Quiz (prose lessons; structured lessons use the Lesson Quiz row above) */}
               {!isStructured && <MaterialRow
