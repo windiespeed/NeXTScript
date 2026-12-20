@@ -408,23 +408,7 @@ export function replaceItemsRequests(existingCount: number, items: any[]): any[]
 }
 
 /**
- * Publishes a Form so it accepts responses. Since March 31, 2026, Forms made through the API start
- * unpublished, and students see "not accepting responses" until this runs.
- * https://developers.google.com/workspace/forms/api/guides/api-changes-to-google-forms
- */
-export async function publishForm(formId: string, accessToken: string): Promise<void> {
-  const forms = google.forms({ version: "v1", auth: getAuthClient(accessToken) });
-  await forms.forms.setPublishSettings({
-    formId,
-    requestBody: {
-      publishSettings: { publishState: { isPublished: true, isAcceptingResponses: true } },
-      updateMask: "publishState",
-    },
-  });
-}
-
-/**
- * Updates an existing quiz Form in place: new title and questions, same Form, so its link in Classroom
+ * Updates an existing quiz Form in place: new title and questions, same Form and publish state, so its link in Classroom
  * and its responses stay. Returns false when the Form can't be updated (deleted, trashed or no access),
  * so the caller can make a new one.
  */
@@ -452,7 +436,10 @@ export async function updateQuiz(lesson: Lesson, formId: string, accessToken: st
       ],
     },
   });
-  await publishForm(formId, accessToken);
+  // The Drive name (documentTitle) can't be changed by a Forms batchUpdate, only through Drive. This also
+  // names Forms made before buildQuiz set documentTitle, which show as "Untitled form" in Drive.
+  await drive.files.update({ fileId: formId, requestBody: { name: quizTitle(lesson) } });
+  // Publishing is left as it is: the teacher publishes in Forms when the quiz is ready.
   return true;
 }
 
@@ -463,8 +450,11 @@ function quizTitle(lesson: Pick<Lesson, "title" | "subtitle">): string {
 export async function buildQuiz(lesson: Lesson, accessToken: string, folderId?: string): Promise<string> {
   const forms = google.forms({ version: "v1", auth: getAuthClient(accessToken) });
 
+  // title is the heading students see; documentTitle is the name in Drive and the Forms editor.
+  // Without documentTitle the file is "Untitled form", and it can only be set here or through Drive.
+  const title = quizTitle(lesson);
   const form = await forms.forms.create({
-    requestBody: { info: { title: quizTitle(lesson) } },
+    requestBody: { info: { title, documentTitle: title } },
   });
   const formId = form.data.formId!;
 
@@ -502,13 +492,9 @@ export async function buildQuiz(lesson: Lesson, accessToken: string, folderId?: 
     }
   }
 
-  // Without this the Form exists but students can't submit it.
-  try {
-    await publishForm(formId, accessToken);
-  } catch (err) {
-    await google.drive({ version: "v3", auth: getAuthClient(accessToken) }).files.delete({ fileId: formId }).catch(() => {});
-    throw err;
-  }
+  // Not published here: since March 31, 2026, Forms made through the API start unpublished, and they stay
+  // that way until the teacher publishes them in Forms. Students see "not accepting responses" until then.
+  // https://developers.google.com/workspace/forms/api/guides/api-changes-to-google-forms
 
   // Move into the specified Drive folder (course folder)
   if (folderId) {
