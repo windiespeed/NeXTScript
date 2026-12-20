@@ -108,6 +108,9 @@ export interface Lesson {
    * getSectionContent() in lib/sections.ts. Absent on lessons written only as prose. */
   structured?: StructuredLesson;
 
+  /** Set on a lesson copied with its course: the lesson and course it was copied from. */
+  copiedFrom?: { courseId: string; lessonId: string; at: string };
+
   /** Files made from the structured content, each with the fingerprint of what it was built from
    * (lib/curriculum/guide.ts), so the lesson page can say when one is out of date. Server-written only. */
   generated?: {

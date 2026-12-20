@@ -96,7 +96,8 @@ function CourseCard({
             )}
             <button
               onClick={() => onDuplicate(course)}
-              title="Duplicate course"
+              title="Duplicate course with its lessons and documents"
+              aria-label={`Duplicate ${course.title}`}
               className="p-1.5 rounded-full transition opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 hover:bg-[var(--bg-card-hover)]"
               style={{ color: "var(--text-muted)" }}
             >
@@ -247,23 +248,27 @@ export default function CoursesPage() {
     setCourses(prev => prev.filter(c => c.id !== id));
   }
 
+  // Duplicating copies every lesson, deck, quiz, exercise and Drive file, so it can take a minute.
+  const [duplicating, setDuplicating] = useState<string | null>(null);
   async function handleDuplicate(course: Course) {
-    const res = await fetch("/api/courses", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: `Copy of ${course.title}`,
-        description: course.description,
-        gradeLevel: course.gradeLevel,
-        term: course.term,
-        semester: course.semester,
-        settings: course.settings,
-        lessonIds: [],
-      }),
-    });
-    if (res.ok) {
-      const copy = await res.json();
-      setCourses(prev => [copy, ...prev]);
+    if (duplicating) return;
+    setDuplicating(course.title);
+    try {
+      const res = await fetch(`/api/courses/${course.id}/duplicate`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        alert(data.error || "Couldn't duplicate the course.");
+        return;
+      }
+      setCourses(prev => [data.course, ...prev]);
+      const missed: number = data.notCopied?.length ?? 0;
+      if (missed > 0) {
+        alert(`The course was copied, but ${missed} linked file${missed === 1 ? "" : "s"} couldn't be (no access, or deleted). ${missed === 1 ? "Its link still points" : "Their links still point"} at the original course's file${missed === 1 ? "" : "s"}.`);
+      }
+    } catch {
+      alert("Couldn't duplicate the course.");
+    } finally {
+      setDuplicating(null);
     }
   }
 
@@ -315,6 +320,12 @@ export default function CoursesPage() {
               </Link>
             )}
             <span>Add them to a course so they show up there.</span>
+          </div>
+        )}
+
+        {duplicating && (
+          <div role="status" className="mb-6 rounded-2xl px-4 py-3 text-xs" style={{ background: "var(--accent-bg)", color: "var(--text-secondary)" }}>
+            <span className="font-semibold text-[var(--accent-text)]">Duplicating {duplicating}…</span> Copying its lessons, decks, quizzes, exercises and Drive files. This can take a minute.
           </div>
         )}
 

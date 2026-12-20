@@ -133,6 +133,8 @@ export interface Course {
   googleClassroomName?: string;
   teacherId?: string;
   collaborators?: string[]; // co-teacher emails with edit access (owner manages this list)
+  /** Set on a duplicate: the course it was copied from. Lets a later "compare with original" find the source. */
+  copiedFrom?: { courseId: string; at: string };
   createdAt: string;
   updatedAt: string;
 }
