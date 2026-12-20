@@ -2,10 +2,8 @@
 // folder and every other Drive file the course's records link to, and returns old id -> new id.
 
 import { google, type drive_v3 } from "googleapis";
-import { publishForm } from "@/lib/google";
 
 const FOLDER_MIME = "application/vnd.google-apps.folder";
-const FORM_MIME = "application/vnd.google-apps.form";
 const CONCURRENCY = 6;
 
 function driveFor(accessToken: string): drive_v3.Drive {
@@ -34,7 +32,7 @@ export class CourseDriveCopier {
   readonly ids = new Map<string, string>();
   readonly failed = new Set<string>();
 
-  constructor(private accessToken: string) {
+  constructor(accessToken: string) {
     this.drive = driveFor(accessToken);
   }
 
@@ -56,9 +54,8 @@ export class CourseDriveCopier {
         fields: "id",
         supportsAllDrives: true,
       });
+      // A copied quiz Form is left unpublished, like a new one: the teacher publishes it when ready.
       this.ids.set(file.id!, res.data.id!);
-      // A copied Form may start unpublished; students couldn't submit it.
-      if (file.mimeType === FORM_MIME) await publishForm(res.data.id!, this.accessToken).catch(() => {});
     } catch {
       this.failed.add(file.id!);
     }
