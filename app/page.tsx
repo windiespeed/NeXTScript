@@ -223,7 +223,7 @@ function Dashboard() {
 
   // ── Computed stats ──────────────────────────────────────────────────────────
   const doneCount = lessons.filter(l => l.status === "done").length;
-  const inProgressCount = lessons.filter(l => l.status === "generating" || l.status === "regenerating").length;
+  const inProgressCount = lessons.filter(l => l.status === "in_progress").length;
   const draftCount = lessons.filter(l => l.status === "draft").length;
 
   const upcoming = lessons
@@ -363,17 +363,17 @@ function Dashboard() {
           <p className="text-4xl font-bold" style={{ color: "var(--text-primary)" }}>
             {lessons.length > 0 ? Math.round((doneCount / lessons.length) * 100) : 0}%
           </p>
-          <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>lessons generated</p>
+          <p className="text-xs mt-1" style={{ color: "var(--text-muted)" }}>lessons done</p>
         </div>
         <div className="flex items-end justify-around pt-1">
           <DonutRing value={inProgressCount} total={Math.max(lessons.length, 1)} color="#ff8c4a" label="In Progress" />
-          <DonutRing value={doneCount}        total={Math.max(lessons.length, 1)} color="#0cc0df"  label="Generated" />
+          <DonutRing value={doneCount}        total={Math.max(lessons.length, 1)} color="#0cc0df"  label="Done" />
           <DonutRing value={draftCount}       total={Math.max(lessons.length, 1)} color="#6366f1"  label="Draft" />
         </div>
         <div className="grid grid-cols-3 gap-2 pt-3" style={{ borderTop: "1px solid var(--border)" }}>
           {[
             { label: "In Progress", value: inProgressCount, color: "var(--warning-text)" },
-            { label: "Generated",   value: doneCount,       color: "var(--accent-text)" },
+            { label: "Done",        value: doneCount,       color: "var(--accent-text)" },
             { label: "Draft",       value: draftCount,      color: "#6366f1" },
           ].map(({ label, value, color }) => (
             <div key={label} className="text-center">
@@ -543,12 +543,13 @@ function Dashboard() {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
         {[
           { label: "Courses", value: courses.length, sub: "yours + shared", color: "var(--text-primary)" },
           { label: "Lessons", value: lessons.length, sub: "total", color: "var(--accent-text)" },
-          { label: "Generated", value: doneCount, sub: "ready to export", color: "var(--success-text)" },
-          { label: "Drafts", value: draftCount, sub: "not generated yet", color: "var(--warning-text)" },
+          { label: "Done", value: doneCount, sub: "all documents made", color: "var(--success-text)" },
+          { label: "In progress", value: inProgressCount, sub: "some documents made", color: "var(--warning-text)" },
+          { label: "Drafts", value: draftCount, sub: "no documents yet", color: "var(--text-muted)" },
           { label: "Due soon", value: upcoming.length, sub: "upcoming deadlines", color: "var(--danger-text)" },
         ].map(c => (
           <div key={c.label} className="rounded-xl px-4 py-4 text-center" style={{ background: "var(--bg-card)", boxShadow: "var(--shadow-card)" }}>

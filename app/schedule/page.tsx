@@ -9,11 +9,9 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
 const STATUS_COLOR: Record<Lesson["status"], string> = {
-  draft:        "bg-[var(--text-muted)]",
-  generating:   "bg-[#ff8c4a]",
-  regenerating: "bg-[#0cc0df]",
-  done:         "bg-[#2dd4a0]",
-  error:        "bg-red-500",
+  draft:       "bg-[var(--text-muted)]",
+  in_progress: "bg-[#ff8c4a]",
+  done:        "bg-[#2dd4a0]",
 };
 
 function isSameDay(a: Date, b: Date) {

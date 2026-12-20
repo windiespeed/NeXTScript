@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import type { Course, CourseResource, CourseModule } from "@/types/course";
 import type { Lesson } from "@/types/lesson";
+import { STATUS_LABEL, docsSummary } from "@/lib/lessonStatus";
 import { useDraftAutosave, useDraftRestore } from "@/hooks/useDraftAutosave";
 import {
   DndContext,
@@ -41,14 +42,8 @@ const LESSON_TYPE_COLOR: Record<NonNullable<Lesson["lessonType"]>, { bg: string;
 
 const STATUS_COLOR: Record<Lesson["status"], string> = {
   draft: "bg-[var(--text-muted)]",
-  generating: "bg-[#ff8c4a] animate-pulse",
-  regenerating: "bg-[#0cc0df] animate-pulse",
+  in_progress: "bg-[#ff8c4a]",
   done: "bg-[#2dd4a0]",
-  error: "bg-red-500",
-};
-
-const STATUS_LABEL: Record<Lesson["status"], string> = {
-  draft: "Draft", generating: "Generating…", regenerating: "Regenerating…", done: "Done", error: "Error",
 };
 
 function fmt(iso: string) {
@@ -1079,7 +1074,7 @@ export default function DriveCourseEditor({ driveId, onUnlink }: Props) {
                     {lesson.subtitle && <p className="text-xs truncate" style={{ color: "var(--text-secondary)" }}>{lesson.subtitle}</p>}
                   </div>
                   <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                    <span className="text-xs" style={{ color: "var(--text-muted)" }}>{STATUS_LABEL[lesson.status]}</span>
+                    <span className="text-xs" style={{ color: "var(--text-muted)" }} title={docsSummary(lesson.requiredDocs)}>{STATUS_LABEL[lesson.status] ?? "Draft"}</span>
                     {lesson.lessonType && lesson.lessonType !== "lesson" && (() => {
                       const t = LESSON_TYPE_COLOR[lesson.lessonType];
                       return <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md" style={{ background: t.bg, color: t.text }}>{t.label}</span>;
