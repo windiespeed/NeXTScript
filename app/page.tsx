@@ -226,10 +226,16 @@ function Dashboard() {
   const inProgressCount = lessons.filter(l => l.status === "in_progress").length;
   const draftCount = lessons.filter(l => l.status === "draft").length;
 
-  const upcoming = lessons
-    .filter(l => l.deadline)
-    .sort((a, b) => a.deadline.localeCompare(b.deadline))
-    .slice(0, 5);
+  // Deadlines are dates ("2026-12-20", sometimes with a time after it), compared as local calendar days.
+  const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const todayKey = localDay(new Date());
+  const weekKey = localDay(new Date(Date.now() + 7 * 24 * 60 * 60 * 1000));
+  const futureDeadlines = lessons
+    .filter(l => l.deadline && l.deadline.slice(0, 10) >= todayKey)
+    .sort((a, b) => a.deadline.localeCompare(b.deadline));
+  // The Schedule widget shows the next five; Due soon counts every deadline from today through the next 7 days.
+  const upcoming = futureDeadlines.slice(0, 5);
+  const dueSoonCount = futureDeadlines.filter(l => l.deadline.slice(0, 10) <= weekKey).length;
 
   const recentCourses = useMemo(
     () => [...courses].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
@@ -550,7 +556,7 @@ function Dashboard() {
           { label: "Done", value: doneCount, sub: "all documents made", color: "var(--success-text)" },
           { label: "In progress", value: inProgressCount, sub: "some documents made", color: "var(--warning-text)" },
           { label: "Drafts", value: draftCount, sub: "no documents yet", color: "var(--text-muted)" },
-          { label: "Due soon", value: upcoming.length, sub: "upcoming deadlines", color: "var(--danger-text)" },
+          { label: "Due soon", value: dueSoonCount, sub: "due in the next 7 days", color: "var(--danger-text)" },
         ].map(c => (
           <div key={c.label} className="rounded-xl px-4 py-4 text-center" style={{ background: "var(--bg-card)", boxShadow: "var(--shadow-card)" }}>
             <p className="text-[11px] font-semibold uppercase tracking-[0.12em]" style={{ color: "var(--text-secondary)" }}>{c.label}</p>
